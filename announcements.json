@@ -1,0 +1,22 @@
+[
+  {
+    "id": "discord-server-launch-2026-06-20",
+    "type": "primary",
+    "message": "Join our new discord server:",
+    "link": {
+      "text": "https://discord.gg/JcxJUEZZvc",
+      "url": "https://discord.gg/JcxJUEZZvc"
+    },
+    "active": false
+  },
+  {
+    "id": "wynncraft-2.2-data-stale",
+    "type": "warning",
+    "message": "Market data may be outdated. The Wynncraft 2.2.0 (Fruma Expansion) update has disrupted the Wynnventory data feed. Prices shown may not reflect current market conditions.",
+    "link": {
+      "text": "Join the Wynnventory Discord",
+      "url": "https://discord.gg/b6ATfrePuR"
+    },
+    "active": false
+  }
+]

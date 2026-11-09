@@ -1,0 +1,97 @@
+{
+  "versions": [
+    {
+      "version": "1.4.0",
+      "date": "2026-06-27",
+      "title": "Marketplace & UI Refresh",
+      "changes": [
+        { "type": "feature", "description": "Refreshed marketplace browsing with cleaner filters, tabs, and mobile controls" },
+        { "type": "feature", "description": "New command menu for faster navigation and tool access" },
+        { "type": "improvement", "description": "Reworked item pages with clearer price estimates, charts, and model details" },
+        { "type": "improvement", "description": "Improved saved items and profile screens for easier account management" },
+        { "type": "improvement", "description": "Updated navigation, menus, icons, and currency displays across the app" },
+        { "type": "improvement", "description": "Cleaner loot pool and raid pool browsing with better region controls" }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-06-10",
+      "title": "Market Tools & Sync Polish",
+      "changes": [
+        { "type": "feature", "description": "Watchlist page for managing saved items" },
+        { "type": "feature", "description": "Reworked \"Newly Listed\" page to fetch live new listings" },
+        { "type": "improvement", "description": "Improved item page load speed" },
+        { "type": "improvement", "description": "Faster price sync between WynnMarket and Wynnventory" },
+        { "type": "improvement", "description": "Rounded composite price display for easier marketplace scanning" },
+        { "type": "improvement", "description": "Cleaned up navigation UI across mobile and desktop layouts" },
+        { "type": "improvement", "description": "Improved Loot Run Pools and Raid Pools page" },
+        { "type": "fix", "description": "Fixed a roll correlation display bug" }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-05-04",
+      "title": "Charts, History & Polish",
+      "changes": [
+        { "type": "feature", "description": "Toggleable median (p50) and EMA series on price charts" },
+        { "type": "feature", "description": "EMA-based Fair Price column in the marketplace table" },
+        { "type": "feature", "description": "Week navigation on loot pool and raid pool pages for browsing past rotations" },
+        { "type": "feature", "description": "Properly rendered Active Gambits panel on the raid pool page" },
+        { "type": "feature", "description": "NEW badge for items discovered in the last 60 days" },
+        { "type": "feature", "description": "Load more pagination on item listings (no more 100-listing cap)" },
+        { "type": "feature", "description": "Silverbull Share (SBS) added as a currency option" },
+        { "type": "feature", "description": "Dismissible announcement banner for site-wide notices" },
+        { "type": "improvement", "description": "Sidebar Tools section redesigned as compact icon cards" },
+        { "type": "improvement", "description": "More reliable item icons via Wynnventory CDN with Wynncraft fallback" },
+        { "type": "improvement", "description": "Listing count badge now shows on equipment items in the marketplace" },
+        { "type": "improvement", "description": "Cleaner EMA disclaimer and clearer Fair Price tooltip" },
+        { "type": "fix", "description": "Show 80% average instead of dash for non-gear items in the Unid Avg column" }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2025-03-07",
+      "title": "WynnMarket V1.0",
+      "changes": [
+        { "type": "feature", "description": "Weekly loot rotations page with mythic price insights" },
+        { "type": "feature", "description": "V2 price model with stat contribution breakdown" },
+        { "type": "feature", "description": "Model reference line and unidentified mid-80% series on price charts" },
+        { "type": "feature", "description": "Emerald/USD converter in currency toggle" },
+        { "type": "feature", "description": "Glossary dialog with searchable market terminology" },
+        { "type": "feature", "description": "Dynamic OG images for individual item pages" },
+        { "type": "feature", "description": "Dynamic sitemap and robots.txt for SEO indexing" },
+        { "type": "feature", "description": "Hybrid SSR/CSR item detail pages for improved SEO" },
+        { "type": "feature", "description": "Feedback dialog with Discord webhook integration" },
+        { "type": "feature", "description": "Wynnbuilder import with crafted item support and shareable links" },
+        { "type": "feature", "description": "Class selection and player lookup marketplace filters" },
+        { "type": "feature", "description": "Min/max level range filters" },
+        { "type": "feature", "description": "Collapsible price estimator with custom roll percentage input" },
+        { "type": "improvement", "description": "Rebrand from Wynnventory to WynnMarket" },
+        { "type": "improvement", "description": "SQL pagination replacing full-table scans" },
+        { "type": "improvement", "description": "Optimized listings API and eliminated internal HTTP waterfalls" },
+        { "type": "improvement", "description": "Tuned cache TTLs and polling intervals for reduced database load" },
+        { "type": "improvement", "description": "Server-side sorting for 30-day average price" },
+        { "type": "improvement", "description": "Clean marketplace URLs with omitted default query params" },
+        { "type": "improvement", "description": "Stat unit type distinctions and item-specific rollable stat filtering" },
+        { "type": "fix", "description": "JSON-LD Offer missing required price field" },
+        { "type": "fix", "description": "Price suggestion fallback when model prediction is null" },
+        { "type": "fix", "description": "Replaced dead Geist CDN with local Minecraftia font in OG images" },
+        { "type": "fix", "description": "Fixed N+1 category count queries and unlimited item search fetch" },
+        { "type": "fix", "description": "Added retry logic for transient Supabase failures" },
+        { "type": "fix", "description": "Next.js 16 ImageResponse font weight type compatibility" }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2025-02-04",
+      "title": "Initial Release",
+      "changes": [
+        { "type": "feature", "description": "Real-time Wynncraft trade market listings" },
+        { "type": "feature", "description": "Price history tracking with 30-day averages" },
+        { "type": "feature", "description": "USD conversion based on silverbull share price" },
+        { "type": "feature", "description": "Advanced filtering by category, rarity, type, and level" },
+        { "type": "feature", "description": "Dark/light theme support" }
+      ]
+    }
+  ]
+}

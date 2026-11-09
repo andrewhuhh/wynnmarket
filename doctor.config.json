@@ -1,0 +1,14 @@
+{
+  "$schema": "https://www.react.doctor/schema/config.json",
+  "ignore": {
+    "overrides": [
+      {
+        "files": [
+          "supabase/functions/refresh-avg30d/index.ts",
+          "supabase/functions/sync-prices/index.ts"
+        ],
+        "rules": ["deslop/unused-file"]
+      }
+    ]
+  }
+}

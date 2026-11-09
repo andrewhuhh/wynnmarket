@@ -1,0 +1,6 @@
+-- Historical migration backfill.
+-- This version exists in the linked Supabase project's migration history,
+-- but the original SQL was applied manually instead of through this directory.
+--
+-- Intentionally no-op: production and preview branches already include this
+-- schema state via Supabase branching from the linked project.

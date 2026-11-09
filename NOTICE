@@ -1,0 +1,10 @@
+Third-party assets
+
+The GNU AGPL-3.0 license in LICENSE covers the source code in this repository. It does not
+cover game artwork, item and category icons, and other Wynncraft-derived
+images under public/ (including public/category-icons, public/emerald,
+public/powder, public/rune, public/corkian, public/wynn-icons, and related
+images), which remain the property of their respective owners (Wynncraft and
+Mojang/Microsoft). The Minecraftia font in public/fonts is distributed under
+its own license terms. WynnMarket is a fan project and is not affiliated with
+or endorsed by Wynncraft or Mojang.
