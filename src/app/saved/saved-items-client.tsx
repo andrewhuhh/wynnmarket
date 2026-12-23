@@ -48,7 +48,7 @@ import {
 } from "@/lib/item-categories";
 import { useSavedItems } from "@/lib/saved-items";
 import { cn } from "@/lib/utils";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { trackEvent } from "@/lib/analytics";
 import {
   useWynncraftConnection,
@@ -684,7 +684,7 @@ function SavedItemsBody({
 
   return (
     <>
-      {authStatus === "signed-out" && localItemsCount > 0 ? (
+      {signInEnabled && authStatus === "signed-out" && localItemsCount > 0 ? (
         <div className="mb-4 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
           <p className="font-semibold">Sign in to sync your watchlist.</p>
           <p className="mt-1 text-primary/80">
@@ -1093,7 +1093,9 @@ function EmptyState() {
       />
       <h2 className="text-lg font-semibold">No saved items yet</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-        Sign in and use the star button on market rows or item detail pages to build your watchlist.
+        {signInEnabled
+          ? "Sign in and use the star button on market rows or item detail pages to build your watchlist."
+          : "Saved items aren't available yet."}
       </p>
       <Link href="/" className={cn(buttonVariants({ variant: "default", size: "sm" }), "mt-4")}>
         Browse market

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { trackEvent } from "@/lib/analytics";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { cn, getRarityTextClass } from "@/lib/utils";
 import { useSavedItems } from "@/lib/saved-items";
 
@@ -36,6 +36,8 @@ export function SaveItemButton({
       ? `Remove ${itemName} from saved items`
       : `Save ${itemName}`
     : "Sign in to save items";
+
+  if (!canWrite && !signInEnabled) return null;
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();

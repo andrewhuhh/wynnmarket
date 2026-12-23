@@ -25,6 +25,7 @@ import { CurrencyToggleIcon } from "@/components/layout/currency-toggle";
 import { useCurrency } from "@/lib/currency";
 import { emeraldsToUSDWithRate } from "@/lib/currency-utils";
 import { useEffect, useMemo, useState, useRef } from "react";
+import { signInEnabled } from "@/lib/auth-dialog-events";
 import { cn, getRarityBadgeClass, getRarityTextClass, rarityColors } from "@/lib/utils";
 import { Play, User } from "lucide-react";
 import type { WynncraftCharacterOption } from "@/lib/wynncraft-connection-client";
@@ -120,7 +121,7 @@ export function PlayerCharacterFilter({
     [playerCharacters, selectedPlayerCharacterId]
   );
 
-  if (!playerFilterAuthStatus) {
+  if (!playerFilterAuthStatus || (!signInEnabled && playerFilterAuthStatus !== "signed-in")) {
     return null;
   }
 

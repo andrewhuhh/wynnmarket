@@ -23,7 +23,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
 import {
@@ -674,9 +674,11 @@ function AccountSection({
           </div>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Sign in to link Wynncraft.</p>
+        <p className="text-sm text-muted-foreground">
+          {signInEnabled ? "Sign in to link Wynncraft." : "Sign-in isn't available yet."}
+        </p>
       )}
-      {!session && isSupabaseConfigured ? (
+      {!session && isSupabaseConfigured && signInEnabled ? (
         <Button type="button" size="sm" onClick={() => requestAuthDialog("profile_dialog")}>
           Sign in/up
         </Button>

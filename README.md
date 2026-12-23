@@ -143,7 +143,8 @@ docker build --target web \
 docker build --target jobs -t wynnmarket-jobs .
 ```
 
-`NEXT_PUBLIC_*` values are fixed when the image is built. Everything else is read at runtime. Set `SUPABASE_URL` to an
+`NEXT_PUBLIC_*` values are fixed when the image is built. Add
+`NEXT_PUBLIC_SIGN_IN_ENABLED=false` to hide every sign-in button. Everything else is read at runtime. Set `SUPABASE_URL` to an
 internal address if the server should not reach the database API through the public one. Run the site behind Cloudflare
 and nothing else: rate limits trust its `CF-Connecting-IP` header.
 

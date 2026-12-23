@@ -53,7 +53,7 @@ import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
   trackEvent,
 } from "@/lib/analytics";
-import { AUTH_DIALOG_REQUEST_EVENT } from "@/lib/auth-dialog-events";
+import { AUTH_DIALOG_REQUEST_EVENT, signInEnabled } from "@/lib/auth-dialog-events";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
@@ -965,17 +965,19 @@ function MobileMenuBody({
         </section>
       ) : null}
 
-      <section className="space-y-2">
-        <SectionHeader label="Account" />
-        <AuthMenuSection
-          session={session}
-          authPending={authPending}
-          inlineSignOut
-          onOpenAuthDialog={onOpenAuthDialog}
-          onOpenProfile={onOpenProfile}
-          onSignOut={onSignOut}
-        />
-      </section>
+      {session || signInEnabled ? (
+        <section className="space-y-2">
+          <SectionHeader label="Account" />
+          <AuthMenuSection
+            session={session}
+            authPending={authPending}
+            inlineSignOut
+            onOpenAuthDialog={onOpenAuthDialog}
+            onOpenProfile={onOpenProfile}
+            onSignOut={onSignOut}
+          />
+        </section>
+      ) : null}
 
       <MenuMoreSection
         onCloseMenu={onCloseMenu}
@@ -1000,14 +1002,18 @@ function DesktopMenuActions({
 }: MenuActionSectionProps) {
   return (
     <div className="space-y-1">
-      <AuthMenuSection
-        session={session}
-        authPending={authPending}
-        onOpenAuthDialog={onOpenAuthDialog}
-        onOpenProfile={onOpenProfile}
-        onSignOut={onSignOut}
-      />
-      <div className="my-1 h-px bg-border" />
+      {session || signInEnabled ? (
+        <>
+          <AuthMenuSection
+            session={session}
+            authPending={authPending}
+            onOpenAuthDialog={onOpenAuthDialog}
+            onOpenProfile={onOpenProfile}
+            onSignOut={onSignOut}
+          />
+          <div className="my-1 h-px bg-border" />
+        </>
+      ) : null}
       <MenuMoreActions
         onCloseMenu={onCloseMenu}
         onOpenGlossary={onOpenGlossary}

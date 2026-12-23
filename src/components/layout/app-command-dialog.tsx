@@ -10,6 +10,7 @@ import { useTools } from "@/components/layout/tools-context";
 import { ItemIcon } from "@/components/item/item-icon";
 import { getItemCategory } from "@/lib/item-categories";
 import { trackEvent } from "@/lib/analytics";
+import { signInEnabled } from "@/lib/auth-dialog-events";
 import { useRecentItemVisits, type RecentItemVisit } from "@/lib/recent-item-visits";
 import { cn, getItemImageUrl, getRarityBorderClass, getRarityTextClass } from "@/lib/utils";
 
@@ -261,23 +262,27 @@ export function AppCommandDialog({
         ),
         run: openSilverbull,
       },
-      {
-        id: "settings-profile",
-        label: "Profile settings",
-        description: "Open account and Wynncraft profile settings",
-        keywords: ["account", "auth", "login", "settings"],
-        icon: (
-          <Image
-            src="/category-icons/user.png"
-            alt=""
-            width={20}
-            height={20}
-            className="size-5 object-contain [image-rendering:pixelated]"
-            aria-hidden="true"
-          />
-        ),
-        run: () => router.push("/?profile=1"),
-      },
+      ...(signInEnabled
+        ? [
+            {
+              id: "settings-profile",
+              label: "Profile settings",
+              description: "Open account and Wynncraft profile settings",
+              keywords: ["account", "auth", "login", "settings"],
+              icon: (
+                <Image
+                  src="/category-icons/user.png"
+                  alt=""
+                  width={20}
+                  height={20}
+                  className="size-5 object-contain [image-rendering:pixelated]"
+                  aria-hidden="true"
+                />
+              ),
+              run: () => router.push("/?profile=1"),
+            },
+          ]
+        : []),
     ],
     [openSilverbull, openWynnbuilder, router]
   );
