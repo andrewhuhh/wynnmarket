@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
 import {
@@ -14,7 +15,7 @@ function redirectWithStatus(
   returnTo: string | null | undefined,
   params: Record<string, string>
 ) {
-  const url = new URL(returnTo || "/", request.nextUrl.origin);
+  const url = new URL(returnTo || "/", getSiteUrl(request));
   url.searchParams.set("profile", "1");
 
   for (const [key, value] of Object.entries(params)) {
