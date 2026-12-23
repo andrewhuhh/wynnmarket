@@ -73,9 +73,7 @@ export function ToolsList({
         onActivate={() => {
           trackEvent(
             "tool_opened",
-            { tool: "wynnbuilder_import" },
-            { createPersonProfile: true }
-          );
+            { tool: "wynnbuilder_import" });
           onActionStart?.();
           openWynnbuilder();
         }}
@@ -104,9 +102,7 @@ export function ToolsList({
         onActivate={() => {
           trackEvent(
             "tool_opened",
-            { tool: "silverbull_share_price" },
-            { createPersonProfile: true }
-          );
+            { tool: "silverbull_share_price" });
           onActionStart?.();
           openSilverbull();
         }}

@@ -370,8 +370,7 @@ function WynnbuilderImportPanel({ pageSlug, compact = false }: WynnbuilderImport
         source,
         force_refresh: forceRefresh,
         input_type: options?.inputType ?? "hash",
-      },
-      { createPersonProfile: true }
+      }
     );
     try {
       const response = await fetch(
@@ -398,8 +397,7 @@ function WynnbuilderImportPanel({ pageSlug, compact = false }: WynnbuilderImport
           force_refresh: forceRefresh,
           version_id: payload.versionId,
           ...getDecodeSummary(payload),
-        },
-        { createPersonProfile: true }
+        }
       );
     } catch (err) {
       trackEvent("wynnbuilder_decode_failed", {

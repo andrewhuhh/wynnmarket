@@ -51,8 +51,6 @@ import { FeedbackDialog } from "@/components/layout/feedback-dialog";
 import { ChangelogDialog } from "@/components/layout/changelog-dialog";
 import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
-  identifyAuthenticatedUser,
-  resetAnalyticsIdentity,
   trackEvent,
 } from "@/lib/analytics";
 import { AUTH_DIALOG_REQUEST_EVENT } from "@/lib/auth-dialog-events";
@@ -542,10 +540,6 @@ function useAuthSessionSync(
           previousUserIdRef.current = data.session?.user.id ?? null;
           scrubCompletedAuthRedirect(Boolean(data.session));
 
-          if (data.session?.user.id) {
-            identifyAuthenticatedUser(data.session, wynncraftConnection);
-          }
-
           if (
             data.session?.user.id &&
             window.sessionStorage.getItem(AUTH_SIGN_IN_PENDING_KEY) !== null
@@ -555,8 +549,7 @@ function useAuthSessionSync(
               {
                 provider: getUserAuthProvider(data.session.user),
                 has_wynncraft_connection: Boolean(wynncraftConnection),
-              },
-              { createPersonProfile: true }
+              }
             );
             showAuthToastOnce("SIGNED_IN");
             window.sessionStorage.removeItem(AUTH_SIGN_IN_PENDING_KEY);
@@ -575,10 +568,6 @@ function useAuthSessionSync(
       dispatchMenu({ session: nextSession });
       previousUserIdRef.current = nextUserId;
 
-      if (nextSession?.user.id) {
-        identifyAuthenticatedUser(nextSession, wynncraftConnection);
-      }
-
       if (event === "SIGNED_IN") {
         scrubCompletedAuthRedirect(Boolean(nextSession));
 
@@ -592,8 +581,7 @@ function useAuthSessionSync(
             {
               provider: nextSession ? getUserAuthProvider(nextSession.user) : null,
               has_wynncraft_connection: Boolean(wynncraftConnection),
-            },
-            { createPersonProfile: true }
+            }
           );
           showAuthToastOnce(event);
         }
@@ -606,7 +594,6 @@ function useAuthSessionSync(
           trackEvent("auth_signed_out", { source: "auth_state_change" });
           showAuthToastOnce(event);
         }
-        resetAnalyticsIdentity();
       }
     });
 
@@ -682,7 +669,7 @@ export function AppMenu({
   const closeMenu = useCallback(() => dispatchMenu({ menuOpen: false }), []);
 
   const openAuthDialog = useCallback(() => {
-    trackEvent("auth_dialog_opened", { source: "account_menu" }, { createPersonProfile: true });
+    trackEvent("auth_dialog_opened", { source: "account_menu" });
     closeMenu();
     dispatchMenu({ authDialogOpen: true });
   }, [closeMenu]);
@@ -690,7 +677,7 @@ export function AppMenu({
   const signIn = async (provider: AuthProvider) => {
     if (!supabaseBrowser) return;
 
-    trackEvent("auth_provider_clicked", { provider }, { createPersonProfile: true });
+    trackEvent("auth_provider_clicked", { provider });
     dispatchMenu({ authPending: provider });
     window.sessionStorage.setItem(AUTH_SIGN_IN_PENDING_KEY, provider);
     const { error } = await supabaseBrowser.auth.signInWithOAuth({
@@ -714,7 +701,7 @@ export function AppMenu({
       return;
     }
 
-    trackEvent("auth_oauth_started", { provider }, { createPersonProfile: true });
+    trackEvent("auth_oauth_started", { provider });
   };
 
   const openProfile = () => {
@@ -754,8 +741,8 @@ export function AppMenu({
         event instanceof CustomEvent && typeof event.detail?.source === "string"
           ? event.detail.source
           : "unknown";
-      trackEvent("auth_dialog_requested", { source }, { createPersonProfile: true });
-      trackEvent("auth_dialog_opened", { source }, { createPersonProfile: true });
+      trackEvent("auth_dialog_requested", { source });
+      trackEvent("auth_dialog_opened", { source });
       closeMenu();
       dispatchMenu({ authDialogOpen: true });
     };
@@ -1127,9 +1114,7 @@ function MenuMoreActions({
         onClick={() => {
           trackEvent(
             "external_link_clicked",
-            { destination: "discord", source: "account_menu" },
-            { createPersonProfile: true }
-          );
+            { destination: "discord", source: "account_menu" });
           onCloseMenu();
         }}
       />

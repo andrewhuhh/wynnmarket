@@ -194,8 +194,7 @@ export function DiscoverySurvey({
           survey: "discovery_source",
           source,
           has_other_detail: source === "other" && otherDetail.trim().length > 0,
-        },
-        { createPersonProfile: true }
+        }
       );
       dispatch({ type: "submitting", value: false });
       if (hasExtendedSurveyCookie()) {
@@ -254,8 +253,7 @@ export function DiscoverySurvey({
           survey: "discovery_extended",
           would_recommend: wouldRecommend,
           has_contact: contact.trim().length > 0,
-        },
-        { createPersonProfile: true }
+        }
       );
       dispatch({ type: "submitting", value: false });
       closeSurvey();

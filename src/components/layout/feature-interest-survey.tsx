@@ -183,8 +183,7 @@ export function FeatureInterestSurvey({
           trade_intent: response.trade_intent,
           main_problem: response.main_problem,
           has_detail: Boolean(response.detail),
-        },
-        { createPersonProfile: true }
+        }
       );
       dispatch({ type: "submitting", value: false });
       onFinished();

@@ -104,9 +104,7 @@ function MobileEstimatorDrawer({
         if (nextOpen && !open) {
           trackEvent(
             "price_estimator_opened",
-            { item_name: itemName, source: isTablet ? "tablet_drawer" : "mobile_drawer" },
-            { createPersonProfile: true }
-          );
+            { item_name: itemName, source: isTablet ? "tablet_drawer" : "mobile_drawer" });
         }
         setOpen(nextOpen);
       }}

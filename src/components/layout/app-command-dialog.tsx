@@ -345,8 +345,7 @@ export function AppCommandDialog({
         action_type: action.id.split("-")[0] ?? "unknown",
         has_query: query.trim().length > 0,
         source: openSource,
-      },
-      { createPersonProfile: true }
+      }
     );
     close();
     action.run();
@@ -361,8 +360,7 @@ export function AppCommandDialog({
         item_type: item.type ?? null,
         has_query: query.trim().length > 0,
         source: openSource,
-      },
-      { createPersonProfile: true }
+      }
     );
     close();
     router.push(`/items/${encodeURIComponent(item.name)}`);

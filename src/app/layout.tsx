@@ -7,8 +7,6 @@ import { CurrencyProvider } from "@/lib/currency";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { CurrencyToggleIcon } from "@/components/layout/currency-toggle";
 import { PAGE_SHELL_CLASS_NAME } from "@/components/layout/page-shell";
 // import { Chat } from "@/components/layout/chat";
@@ -103,8 +101,6 @@ function LayoutShell({ children }: { children: React.ReactNode }) {
         </div>
         <SurveyHost />
         <Toaster position="bottom-center" />
-        <Analytics />
-        <SpeedInsights />
       </ToolsProvider>
     </TooltipProvider>
   );

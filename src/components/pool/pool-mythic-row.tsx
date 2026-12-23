@@ -67,8 +67,7 @@ function trackPoolItemClick(item: PoolMythicItem, pool?: "loot" | "raid", region
       item_name: item.name,
       item_rarity: item.rarity ?? null,
       item_type: item.type,
-    },
-    { createPersonProfile: true }
+    }
   );
 }
 

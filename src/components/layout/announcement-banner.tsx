@@ -147,7 +147,6 @@ export function AnnouncementBanner() {
     trackEvent(
       "announcement_dismissed",
       getAnnouncementProperties(announcement),
-      { createPersonProfile: true },
     );
     setDismissedIds((current) => [...current, announcement.id]);
   };
@@ -180,7 +179,6 @@ export function AnnouncementBanner() {
                           trackEvent(
                             "announcement_link_clicked",
                             getAnnouncementProperties(announcement),
-                            { createPersonProfile: true },
                           )
                         }
                       >

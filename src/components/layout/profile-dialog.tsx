@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { requestAuthDialog } from "@/lib/auth-dialog-events";
-import { identifyAuthenticatedUser, trackEvent } from "@/lib/analytics";
+import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
 import {
   getWynncraftCharacterOptions,
@@ -188,7 +188,6 @@ export function ProfileDialog({
     }
 
     const nextConnection = (data as WynncraftConnection | null) ?? null;
-    identifyAuthenticatedUser(nextSession, nextConnection);
     dispatchProfile((current) => ({
       connection: nextConnection,
       selectedCharacterId: nextConnection
@@ -248,7 +247,7 @@ export function ProfileDialog({
       return;
     }
 
-    trackEvent("wynncraft_link_started", { source: "profile_dialog" }, { createPersonProfile: true });
+    trackEvent("wynncraft_link_started", { source: "profile_dialog" });
     dispatchProfile({ isLinking: true });
     const { data } = await supabaseBrowser.auth.getSession();
     const accessToken = data.session?.access_token;
@@ -322,7 +321,6 @@ export function ProfileDialog({
     }
 
     dispatchProfile({ connection: null });
-    identifyAuthenticatedUser(session, null);
     trackEvent("wynncraft_disconnect_succeeded", { source: "profile_dialog" });
     toast.success("Wynncraft account disconnected");
   }
@@ -384,7 +382,6 @@ export function ProfileDialog({
         connection: refreshedConnection,
         selectedCharacterId: refreshedConnection.active_character_uuid ?? "",
       });
-      identifyAuthenticatedUser(session, refreshedConnection);
       trackEvent("wynncraft_profile_refresh_succeeded", { source: "profile_dialog" });
       toast.success("Wynncraft profile refreshed");
     } catch (error) {

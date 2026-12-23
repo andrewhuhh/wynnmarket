@@ -54,8 +54,7 @@ export function SaveItemButton({
         {
           item_name: itemName,
           item_rarity: itemRarity ?? null,
-        },
-        { createPersonProfile: true }
+        }
       );
       return;
     }
@@ -70,8 +69,7 @@ export function SaveItemButton({
         action: wasSaved ? "removed" : "added",
         item_name: itemName,
         item_rarity: itemRarity ?? null,
-      },
-      { createPersonProfile: true }
+      }
     );
     toast.success(wasSaved ? "Removed from watchlist" : "Added to watchlist", {
       description: (
