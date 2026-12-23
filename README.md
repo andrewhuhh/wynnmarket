@@ -23,7 +23,6 @@ Wynnventory currently does not provide sell data for items, nor can we get this 
   - Sonner v2.0.7 for toast notifications
   - Vaul v1.1.2 for drawer/modal components
 - **Theme**: next-themes v0.4.6 for dark mode support
-- **Analytics**: Vercel Analytics v1.6.1, Vercel Speed Insights v1.3.1, PostHog
 - **Development**: TypeScript 5, ESLint 9
 
 ## Getting Started
@@ -53,9 +52,6 @@ DISCORD_MESSAGES_WEBHOOK_URL=https://discord.com/api/webhooks/...
 DISCORD_SILVERBULL_WEBHOOK_URL=https://discord.com/api/webhooks/...
 # Manual agent-use only. Never post automatically.
 DISCORD_UPDATES_CHANNEL_WEBHOOK_URL=https://discord.com/api/webhooks/...
-
-# Optional analytics (events are proxied first-party via /ingest — see next.config.ts)
-NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_xxxxx
 
 # Discord slash command for Silverbull share price updates
 DISCORD_APPLICATION_ID=your_discord_application_id
@@ -136,13 +132,20 @@ src/
 
 ## Deployment
 
-Deploy to Vercel:
+The `Dockerfile` builds two images: `web` (the site) and `jobs` (the price jobs, on their own schedule).
 
 ```bash
-vercel
+docker build --target web \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://example.com \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://example.com \
+  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=... \
+  -t wynnmarket-web .
+docker build --target jobs -t wynnmarket-jobs .
 ```
 
-Set environment variables in Vercel dashboard.
+`NEXT_PUBLIC_*` values are fixed when the image is built. Everything else is read at runtime. Set `SUPABASE_URL` to an
+internal address if the server should not reach the database API through the public one. Run the site behind Cloudflare
+and nothing else: rate limits trust its `CF-Connecting-IP` header.
 
 ## License
 
