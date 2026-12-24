@@ -560,7 +560,7 @@ function WynncraftProfileSection({
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className={platformSignInEnabled ? "flex gap-2 max-sm:flex-wrap" : "flex gap-2"}>
               <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={status.refresh === "loading"}>
                 {status.refresh === "loading" ? (
                   <Loader2 className="size-4 animate-spin" />

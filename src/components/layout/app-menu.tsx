@@ -315,22 +315,21 @@ function PlatformSignInDialog({
         <DialogHeader>
           <DialogTitle>Sign in/up</DialogTitle>
           <DialogDescription>
-            Use your Minecraft player to save items and post trades. If you linked that player here before, you get
-            your old saved items and trades back.
+            Use your Minecraft player. If you linked it here before, your saved items and trades come back.
           </DialogDescription>
         </DialogHeader>
         <Button
           type="button"
           variant="outline"
-          className="h-10 w-full justify-start gap-3"
+          className="h-auto min-h-10 w-full justify-start gap-3 whitespace-normal text-left"
           onClick={() => {
             trackEvent("auth_provider_clicked", { provider: "platform" });
             window.sessionStorage.setItem(AUTH_SIGN_IN_PENDING_KEY, "platform");
             window.location.assign(getPlatformSignInUrl());
           }}
         >
-          <AuthAvatar className="size-5" />
-          Continue with your Minecraft player
+          <AuthAvatar className="size-5 shrink-0" />
+          Continue with Minecraft
         </Button>
       </DialogContent>
     </Dialog>
