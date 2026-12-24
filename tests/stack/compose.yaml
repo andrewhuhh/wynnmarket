@@ -30,6 +30,13 @@ services:
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
       GOTRUE_SITE_URL: ${SITE_URL}
       API_EXTERNAL_URL: ${SITE_URL}/auth/v1
+      GOTRUE_DISABLE_SIGNUP: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:-false}
+      GOTRUE_EXTERNAL_DISCORD_ENABLED: "true"
+      GOTRUE_EXTERNAL_DISCORD_CLIENT_ID: made-up
+      GOTRUE_EXTERNAL_DISCORD_SECRET: made-up
+      GOTRUE_EXTERNAL_DISCORD_URL: ${OLD_LOGINS_URL}
+      GOTRUE_EXTERNAL_DISCORD_REDIRECT_URI: ${SITE_URL}/auth/v1/callback
+    extra_hosts: ["host.docker.internal:host-gateway"]
 
   rest:
     image: postgrest/postgrest:v14.18

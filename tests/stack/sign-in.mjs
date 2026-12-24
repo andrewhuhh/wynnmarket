@@ -9,13 +9,15 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { createOldLogins } from "./old-logins.mjs";
 import { createStack, signToken } from "./stack.mjs";
 
 const { INFRA_DIR, PLATFORM_DIR, STACK_NAME = "wynnmarket-test", SITE_PORT = "25800" } = process.env;
 if (!INFRA_DIR || !PLATFORM_DIR) throw new Error("Set INFRA_DIR and PLATFORM_DIR. See the top of this file.");
 
 const workDir = process.env.STACK_DIR ?? mkdtempSync(join(tmpdir(), "wynnmarket-test-"));
-const stack = createStack({ name: STACK_NAME, sitePort: Number(SITE_PORT), infraDir: INFRA_DIR, workDir });
+const oldLogins = createOldLogins(Number(SITE_PORT) + 1);
+const stack = createStack({ name: STACK_NAME, sitePort: Number(SITE_PORT), infraDir: INFRA_DIR, workDir, oldLoginsUrl: oldLogins.urlForContainers });
 const { siteUrl } = stack;
 const { launchService, newPlayer } = await import(join(PLATFORM_DIR, "test/harness/service.ts"));
 const platformDatabase = await import(join(PLATFORM_DIR, "test/harness/postgres.ts"));
@@ -42,6 +44,7 @@ notices.send = async (body) => (await fetch(`${siteUrl}/api/platform/logout`, {
 
 before(async () => {
   notices.server.listen(new URL(notices.address).port, "127.0.0.1");
+  await oldLogins.start();
   await platformDatabase.globalSetup();
   platform = await launchService({ PLATFORM_NAME: "Test platform" });
   platformApp = await platform.createApp({
@@ -58,6 +61,7 @@ before(async () => {
 
 after(async () => {
   notices.server.close();
+  oldLogins.stop();
   await stack.stop();
   await platform?.stop();
   await platformDatabase.globalTeardown();
@@ -88,6 +92,14 @@ async function eventually(check, seconds = 20) {
   throw new Error(`Nothing after ${seconds} seconds: ${check}`);
 }
 
+/** What a redirect back to the page says about an old account. */
+function outcomeOf(response) {
+  const url = new URL(response.headers.get("location"));
+  assert.equal(url.origin + url.pathname, `${siteUrl}/saved`);
+  const { old_account: outcome, ...details } = Object.fromEntries(url.searchParams);
+  return { outcome, ...details };
+}
+
 /** Someone with a browser and a Minecraft player. */
 class Person {
   constructor(player = newPlayer("MossyLantern")) {
@@ -99,10 +111,16 @@ class Person {
   async getCode(path = "/api/platform/sign-in?return_to=%2Fsaved") {
     const start = await this.browser.request(siteUrl + path);
     assert.equal(start.status, 307);
-    let page = await this.browser.open(start.headers.get("location"));
+    return this.agreeAtPlatform(start.headers.get("location"));
+  }
+
+  async agreeAtPlatform(address) {
+    this.clicked = [];
+    let page = await this.browser.open(address);
     for (let step = 0; page.url.origin !== siteUrl; step += 1) {
       const next = page.controls.find((name) => name === "Sign in with Microsoft" || name === "Continue" || name.startsWith("Continue as "));
       if (!next || step > 5) throw new Error(`Stuck at "${page.heading}": ${page.text}`);
+      this.clicked.push(next);
       page = await page.click(next);
     }
     return page.url.href;
@@ -111,6 +129,39 @@ class Person {
   async signIn() {
     const back = await this.browser.request(await this.getCode());
     assert.equal(back.headers.get("location"), `${siteUrl}/saved`);
+    return this.useSession();
+  }
+
+  startOldSignIn({ provider = "discord", returnTo = "/saved", origin = siteUrl } = {}) {
+    return this.browser.request(`${siteUrl}/api/platform/old-sign-in`, {
+      method: "POST", body: JSON.stringify({ provider, returnTo }), headers: { origin, "content-type": "application/json" },
+    });
+  }
+
+  /** Signs in to an old account at Discord and stops when Supabase Auth sends the browser back, before the site has seen the answer. */
+  async getOldCode(login) {
+    const start = await this.startOldSignIn();
+    assert.equal(start.status, 200, await start.clone().text());
+    const back = await this.browser.request(oldLogins.agree((await start.json()).url, login));
+    assert.equal(back.status, 302);
+    return back.headers.get("location");
+  }
+
+  /** Signs in to an old account and then at the platform, and stops before the site has seen the platform's answer. */
+  async getBothCodes(login) {
+    const back = await this.browser.request(await this.getOldCode(login));
+    assert.equal(back.status, 307);
+    return this.agreeAtPlatform(back.headers.get("location"));
+  }
+
+  /** The whole of "I had an account before". Returns what the site then tells the person. */
+  async connect(login) {
+    const back = await this.browser.request(await this.getBothCodes(login));
+    await this.useSession();
+    return outcomeOf(back);
+  }
+
+  async useSession() {
     const { session } = await this.askForSession();
     assert.ok(session, "no session after signing in");
     this.userId = session.user.id;
@@ -574,6 +625,315 @@ test("the old sign-in service does nothing for a platform token, for new and old
       const answer = await person.call(method, path, body);
       assert.ok([401, 403].includes(answer.status), `${who} ${method} ${path}: ${answer.status} ${JSON.stringify(answer.body)}`);
     }
+  }
+});
+
+/** A user from before the platform who never linked a player, and the Discord login they used. */
+async function unlinkedUser({ saved = [], trades = [] } = {}) {
+  const email = `${randomUUID()}@example.invalid`;
+  const { status, body: user } = await call("POST", "/auth/v1/admin/users", {
+    key: stack.serviceKey, token: stack.serviceKey, body: { email, email_confirm: true },
+  });
+  assert.equal(status, 200);
+  for (const name of saved) {
+    stack.psql(`insert into saved_items (user_id, item_key, item_name) values ('${user.id}', '${name.toLowerCase()}', '${name}')`);
+  }
+  for (const note of trades) {
+    stack.psql(`insert into market_listings (user_id, side, item_name, price, note, lister_uuid, lister_username)
+      values ('${user.id}', 'sell', 'Oblivion', 5, '${note}', '${randomUUID()}', 'OldName')`);
+  }
+  return { id: user.id, login: oldLogins.newLogin(email) };
+}
+
+test("an old user who never linked a player signs in the old way and then with their player, and sees their saved items and trades", async () => {
+  const old = await unlinkedUser({ saved: ["Oblivion", "Warp"], trades: ["Old trade"] });
+  const person = new Person();
+
+  assert.deepEqual(await person.connect(old.login), { outcome: "connected", saved: "2", trades: "1" });
+  assert.deepEqual(await person.saved(), ["Oblivion", "Warp"]);
+  assert.deepEqual(await person.trades(), ["Old trade: active"]);
+});
+
+/** Every row in one of these tables that belongs to a user, as text. */
+const rowsOf = (userId, table) => stack.psql(`select t::text from ${table} t where user_id::text = '${userId}' order by 1`);
+const dataOf = (userId) => ["saved_items", "market_listings", "chat_messages"].map((table) => rowsOf(userId, table)).join("\n--\n");
+
+test("an old account is added to what the player already has: nothing is overwritten or lost, and the same item appears once", async () => {
+  const person = await new Person().signIn();
+  await person.save("Warp");
+  await person.save("Idol");
+  assert.equal((await person.postTrade("New trade")).status, 201);
+  const own = dataOf(person.userId).split("\n").filter((row) => row.length > 2);
+  const old = await unlinkedUser({ saved: ["Oblivion", "Warp"], trades: ["Old trade"] });
+  stack.psql(`
+    update saved_items set item_name = 'WARP', saved_at = '2026-01-02', created_at = '2026-01-01' where user_id = '${old.id}' and item_key = 'warp';
+    update saved_items set saved_at = '2026-01-04', created_at = '2026-01-03' where user_id = '${old.id}' and item_key = 'oblivion';
+    insert into chat_messages (message, user_id) values ('Old message', '${old.id}');
+    insert into market_listings (user_id, side, item_name, price, note, status, lister_uuid, lister_username, created_at, bumped_at, expires_at, updated_at)
+      values ('${old.id}', 'buy', 'Warp', 7, 'Sold long ago', 'sold', 'old-uuid', 'OldName', '2026-02-01', '2026-02-02', '2026-02-15', '2026-02-03');`);
+  const oldTrades = rowsOf(old.id, "market_listings");
+
+  assert.deepEqual(await person.connect(old.login), { outcome: "connected", saved: "1", trades: "2" });
+  assert.deepEqual(await person.saved(), ["Idol", "Oblivion", "Warp"]);
+  assert.deepEqual(await person.trades(), ["New trade: active", "Old trade: active", "Sold long ago: sold"]);
+  const after = dataOf(person.userId);
+  for (const row of own) assert.ok(after.includes(row), `changed or lost: ${row}`);
+  for (const row of oldTrades.split("\n")) assert.ok(after.includes(row.replace(old.id, person.userId)), `changed or lost: ${row}`);
+  assert.match(after, /oblivion,Oblivion,"2026-01-04 00:00:00\+00","2026-01-03 00:00:00\+00"/);
+  assert.match(after, /Old message/);
+  assert.match(rowsOf(old.id, "saved_items"), /^\([^\n]*,WARP,"2026-01-02 [^\n]*$/, "the old copy of an item the player has too must stay as it was");
+  assert.equal(rowsOf(old.id, "market_listings") + rowsOf(old.id, "chat_messages"), "");
+});
+
+test("every table that says whose something is, is one that connecting an account deals with", () => {
+  const known = ["chat_messages.user_id", "market_listings.user_id", "platform_connected_users.old_user_id", "platform_connected_users.user_id",
+    "platform_old_sign_ins.user_id", "platform_users.user_id", "saved_items.user_id", "wynncraft_connections.user_id"];
+  const byKey = stack.psql(`
+    select format('%s.%s', conrelid::regclass, attname) from pg_constraint join pg_attribute on attrelid = conrelid and attnum = any(conkey)
+    where confrelid = 'auth.users'::regclass and connamespace = 'public'::regnamespace`, { user: "postgres" }).split("\n");
+  const byName = stack.psql(`
+    select format('%s.%s', attrelid::regclass, attname) from pg_attribute join pg_class on pg_class.oid = attrelid
+    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and attnum > 0 and not attisdropped
+      and attname ~ '(user|account|owner|author|member|profile)_?(id|uuid)$'`).split("\n");
+  assert.deepEqual([...new Set([...byKey, ...byName])].sort(), known);
+});
+
+const linkPlayer = (userId, uuid, name) => stack.psql(
+  `insert into wynncraft_connections (user_id, wynncraft_uuid, username) values ('${userId}', '${uuid}', '${name}')`);
+
+test("an old account can be connected once, and trying again says so and changes nothing", async () => {
+  const old = await unlinkedUser({ saved: ["Warp"], trades: ["Old trade"] });
+  const [first, other] = [new Person(newPlayer("First")), new Person(newPlayer("Other"))];
+  assert.equal((await first.connect(old.login)).outcome, "connected");
+  const before = dataOf(first.userId);
+
+  assert.deepEqual(await first.connect(old.login), { outcome: "already_yours" });
+  assert.deepEqual(await other.connect(old.login), { outcome: "already_connected" });
+  assert.deepEqual([await other.saved(), await other.trades()], [[], []]);
+  assert.equal(dataOf(first.userId), before);
+});
+
+test("two old accounts can be connected to one player", async () => {
+  const [one, two] = [await unlinkedUser({ saved: ["Warp"] }), await unlinkedUser({ saved: ["Oblivion"] })];
+  const person = new Person();
+  assert.equal((await person.connect(one.login)).outcome, "connected");
+  assert.equal((await person.connect(two.login)).outcome, "connected");
+  assert.deepEqual(await person.saved(), ["Oblivion", "Warp"]);
+});
+
+test("an old account whose linked player matches is already the player's own", async () => {
+  const player = newPlayer("Mossy");
+  const old = await unlinkedUser({ saved: ["Warp"] });
+  linkPlayer(old.id, player.uuid, "Mossy");
+  stack.psql(`update wynncraft_connections set raw_identity = '${JSON.stringify({ profiles: { [player.uuid]: {} } })}' where user_id = '${old.id}'`);
+  const person = new Person(player);
+  assert.deepEqual(await person.connect(old.login), { outcome: "already_yours" });
+  assert.equal(person.userId, old.id);
+  assert.deepEqual(await person.saved(), ["Warp"]);
+});
+
+test("an old account with another player is refused, whether or not that player has signed in, and says which player it is", async () => {
+  const player = newPlayer("MainPlayer");
+  const old = await unlinkedUser({ saved: ["Warp"], trades: ["Old trade"] });
+  linkPlayer(old.id, player.uuid, "MainPlayer");
+  stack.psql(`update wynncraft_connections set raw_identity = '${JSON.stringify({ profiles: { [player.uuid]: {} } })}' where user_id = '${old.id}'`);
+  const before = dataOf(old.id);
+  const alt = new Person(newPlayer("AltPlayer"));
+
+  const refused = { outcome: "other_player", player: "MainPlayer" };
+  assert.deepEqual(await alt.connect(old.login), refused);
+  const main = await new Person(player).signIn();
+  assert.equal(main.userId, old.id);
+  assert.deepEqual(await alt.connect(old.login), refused);
+  await main.call("DELETE", `/rest/v1/wynncraft_connections?user_id=eq.${main.userId}`);
+  assert.deepEqual(await alt.connect(old.login), { outcome: "other_player" });
+  assert.deepEqual([dataOf(old.id), await alt.saved()], [before, []]);
+});
+
+test("if connecting fails at the very end, both accounts are as they were and the person can try again", async () => {
+  const old = await unlinkedUser({ saved: ["Oblivion", "Warp"], trades: ["Old trade"] });
+  stack.psql(`insert into chat_messages (message, user_id) values ('Old message', '${old.id}')`);
+  const person = await new Person().signIn();
+  await person.save("Warp");
+  await person.postTrade("New trade");
+  const before = [dataOf(old.id), dataOf(person.userId)];
+
+  // Fails when everything has been written and the database is about to keep it.
+  stack.psql(`
+    create function fail_late() returns trigger language plpgsql as $$ begin raise exception 'made-up failure'; end $$;
+    create constraint trigger fail_late after update on chat_messages deferrable initially deferred for each row execute function fail_late();`);
+  let failed;
+  try {
+    failed = await person.connect(old.login);
+  } finally {
+    stack.psql("drop trigger fail_late on chat_messages; drop function fail_late();");
+  }
+  assert.deepEqual(failed, { outcome: "failed" });
+  assert.deepEqual([dataOf(old.id), dataOf(person.userId)], before);
+
+  assert.deepEqual(await person.connect(old.login), { outcome: "connected", saved: "1", trades: "1" });
+  assert.deepEqual(await person.saved(), ["Oblivion", "Warp"]);
+});
+
+test("two people connecting the same old account at once: one gets everything and the other nothing", async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const old = await unlinkedUser({ saved: ["Oblivion", "Warp"], trades: ["Old trade"] });
+    const people = [new Person(newPlayer("One")), new Person(newPlayer("Two")), new Person(newPlayer("Three"))];
+    const codes = [];
+    for (const person of people) codes.push(await person.getBothCodes(old.login));
+    const answers = await Promise.all(people.map((person, index) => person.browser.request(codes[index])));
+    assert.deepEqual(answers.map((answer) => outcomeOf(answer).outcome).sort(), ["already_connected", "already_connected", "connected"]);
+    for (const [index, person] of people.entries()) {
+      await person.useSession();
+      const won = outcomeOf(answers[index]).outcome === "connected";
+      assert.deepEqual([await person.saved(), await person.trades()], won ? [["Oblivion", "Warp"], ["Old trade: active"]] : [[], []]);
+    }
+  }
+});
+
+test("two old accounts connected to one player at once are both added", async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const player = newPlayer("InAHurry");
+    const names = Array.from({ length: 40 }, (_, index) => `Item ${String(index).padStart(2, "0")}`);
+    const olds = [await unlinkedUser({ saved: ["Warp"] }), await unlinkedUser({ saved: ["Oblivion"] })];
+    // The same items, stored in opposite orders.
+    stack.psql(names.map((name) => `insert into saved_items values ('${olds[0].id}', '${name}', '${name}');`).join(""));
+    stack.psql(names.toReversed().map((name) => `insert into saved_items values ('${olds[1].id}', '${name}', '${name}');`).join(""));
+    const people = [new Person(player), new Person(player)];
+    const codes = [];
+    for (const [index, person] of people.entries()) codes.push(await person.getBothCodes(olds[index].login));
+    const answers = await Promise.all(people.map((person, index) => person.browser.request(codes[index])));
+    assert.deepEqual(answers.map((answer) => outcomeOf(answer).outcome), ["connected", "connected"]);
+    assert.deepEqual(await (await people[0].useSession()).saved(), [...names, "Oblivion", "Warp"]);
+  }
+});
+
+const connectedTo = (userId) => stack.psql(`select user_id from platform_connected_users where old_user_id = '${userId}'`);
+
+test("nobody can make someone else's browser connect the wrong account, in either direction", async () => {
+  const [attackersOld, victimsOld] = [await unlinkedUser({ trades: ["Planted"] }), await unlinkedUser({ saved: ["Warp"] })];
+  const [attacker, victim] = [new Person(newPlayer("Attacker")), await new Person(newPlayer("Victim")).signIn()];
+  const refused = (response) => assert.deepEqual(outcomeOf(response), { outcome: "failed" });
+  const atHome = (response) => assert.equal(response.headers.get("location"), `${siteUrl}/?old_account=failed`);
+
+  // The attacker's old sign-in, opened in the victim's browser: with nothing started there, and halfway through the victim's own.
+  atHome(await victim.browser.request(await attacker.getOldCode(attackersOld.login)));
+  await victim.startOldSignIn();
+  refused(await victim.browser.request(await attacker.getOldCode(attackersOld.login)));
+
+  // The attacker's address for signing in at Discord, where the victim then agrees.
+  const { url } = await (await attacker.startOldSignIn()).json();
+  const landed = await victim.browser.request(oldLogins.agree(url, victimsOld.login));
+  atHome(await victim.browser.request(landed.headers.get("location")));
+
+  // The attacker's platform answer, while the victim is on the way to the platform to connect their own.
+  const attackersAnswer = await attacker.getBothCodes(attackersOld.login);
+  await victim.getBothCodes(victimsOld.login);
+  assert.match((await victim.browser.request(attackersAnswer)).headers.get("location"), /sign_in=failed/);
+
+  assert.deepEqual([connectedTo(attackersOld.id), connectedTo(victimsOld.id)], ["", ""]);
+  assert.deepEqual([await victim.saved(), await victim.trades()], [[], []]);
+});
+
+test("connecting can only be started from this site's own pages", async () => {
+  const person = await new Person().signIn();
+  for (const origin of ["https://evil.example", "null", `${siteUrl}.evil.example`, ""]) {
+    const { status, headers } = await person.startOldSignIn({ origin });
+    assert.equal(status, 403, origin);
+    assert.deepEqual(headers.getSetCookie(), []);
+  }
+  const opened = await person.browser.request(`${siteUrl}/api/platform/old-sign-in?provider=discord`);
+  assert.equal(opened.status, 405);
+});
+
+test("the old sign-in counts only for the platform sign-in that follows it, once, and not for long", async () => {
+  const old = await unlinkedUser({ saved: ["Warp"] });
+
+  const distracted = new Person();
+  await distracted.browser.request(await distracted.getOldCode(old.login));
+  await distracted.signIn();
+  assert.equal(connectedTo(old.id), "", "an ordinary sign-in connected it");
+
+  const slow = new Person();
+  const answer = await slow.getBothCodes(old.login);
+  stack.psql(`update platform_old_sign_ins set created_at = created_at - interval '15 minutes' where user_id = '${old.id}'`);
+  assert.deepEqual(outcomeOf(await slow.browser.request(answer)), { outcome: "expired" });
+  assert.ok((await slow.askForSession()).session, "the platform sign-in itself still counts");
+
+  const twice = new Person();
+  const oldCode = await twice.getOldCode(old.login);
+  const cookie = `wm_old_sign_in=${twice.browser.cookiesFor(siteUrl).wm_old_sign_in}`;
+  const open = (address) => fetch(address, { redirect: "manual", headers: { cookie } });
+  assert.equal((await open(oldCode)).status, 307);
+  assert.deepEqual(outcomeOf(await open(oldCode)), { outcome: "failed" });
+  assert.equal(connectedTo(old.id), "");
+});
+
+test("a made-up old sign-in in the cookie connects nothing", async () => {
+  const old = await unlinkedUser({ saved: ["Warp"] });
+  const waiting = new Person();
+  await waiting.getBothCodes(old.login);
+  const storedHash = stack.psql(`select token_hash from platform_old_sign_ins where user_id = '${old.id}'`);
+
+  for (const madeUp of [old.id, storedHash, "x", { user_id: old.id }]) {
+    const attacker = new Person(newPlayer("Attacker"));
+    const answer = await attacker.getCode();
+    const attempt = JSON.parse(decodeURIComponent(attacker.browser.cookiesFor(siteUrl).wm_sign_in));
+    const cookie = `wm_sign_in=${encodeURIComponent(JSON.stringify({ ...attempt, oldSignIn: madeUp }))}`;
+    const { outcome } = outcomeOf(await fetch(answer, { redirect: "manual", headers: { cookie } }));
+    assert.ok(["expired", "failed"].includes(outcome), outcome);
+  }
+  assert.equal(connectedTo(old.id), "");
+});
+
+test("the browser never holds anything of the old sign-in, which has ended by the time the platform's begins", async () => {
+  const old = await unlinkedUser();
+  const person = await new Person().signIn();
+  const start = await person.startOldSignIn();
+  const landed = await person.browser.request(oldLogins.agree((await start.clone().json()).url, old.login));
+  const back = await person.browser.request(landed.headers.get("location"));
+  for (const response of [start, back]) {
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    for (const cookie of response.headers.getSetCookie()) assert.match(cookie, /; HttpOnly/i);
+  }
+  const seen = JSON.stringify([[...landed.headers], [...back.headers], await back.text(), person.browser.cookiesFor(siteUrl)]);
+  assert.ok(!/eyJ|access_token|refresh_token/.test(seen.replaceAll(person.token, "")), seen);
+  assert.ok(!seen.includes(old.id) && !seen.includes(old.login.email));
+  assert.equal(stack.psql(`select count(*) from auth.sessions where user_id = '${old.id}'`, { user: "postgres" }), "0");
+
+  await person.agreeAtPlatform(back.headers.get("location"));
+  assert.ok(person.clicked.includes("Continue as MossyLantern"), `the person wasn't asked which player: ${person.clicked}`);
+});
+
+test("stopping at Discord brings the person back quietly", async () => {
+  const person = new Person();
+  const back = await person.browser.request(await person.getOldCode(null));
+  assert.deepEqual(outcomeOf(back), { outcome: undefined });
+  assert.equal(person.browser.cookiesFor(siteUrl).wm_old_sign_in, undefined);
+});
+
+test("a login that never had an account is told so, and doesn't get one", async () => {
+  const person = new Person();
+  const login = oldLogins.newLogin(`${randomUUID()}@example.invalid`);
+  assert.deepEqual(outcomeOf(await person.browser.request(await person.getOldCode(login))), { outcome: "not_found" });
+  assert.equal(stack.psql(`select count(*) from auth.users where email = '${login.email}'`, { user: "postgres" }), "0");
+});
+
+test("a way to sign in that isn't offered, or isn't set up, is refused", async () => {
+  const person = new Person();
+  for (const provider of ["github", "", null, { discord: 1 }, "discord&redirect_to=https://evil.example"]) {
+    assert.equal((await person.startOldSignIn({ provider })).status, 400, String(provider));
+  }
+  assert.equal((await person.startOldSignIn({ provider: "google" })).status, 503);
+});
+
+test("connecting only ever returns to this site", async () => {
+  for (const returnTo of ["https://evil.example/", "//evil.example", "/\\evil.example", 5, null]) {
+    const person = new Person();
+    const { url } = await (await person.startOldSignIn({ returnTo })).json();
+    const landed = await person.browser.request(oldLogins.agree(url, null));
+    const back = await person.browser.request(landed.headers.get("location"));
+    assert.equal(back.headers.get("location"), `${siteUrl}/`, String(returnTo));
   }
 });
 

@@ -22,6 +22,8 @@ export interface SignInAttempt {
   nonce: string;
   verifier: string;
   returnTo: string;
+  /** Set if this sign-in finishes connecting an old account. See old-sign-in.ts. */
+  oldSignIn?: string;
 }
 
 interface Platform {

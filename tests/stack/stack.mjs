@@ -16,7 +16,7 @@ export function signToken(claims, secret, header = { alg: "HS256", typ: "JWT" })
 
 const inOneDay = () => Math.floor(Date.now() / 1000) + 86_400;
 
-export function createStack({ name, sitePort, infraDir, workDir }) {
+export function createStack({ name, sitePort, infraDir, workDir, oldLoginsUrl }) {
   const webPort = sitePort + 2;
   const siteUrl = `http://127.0.0.1:${sitePort}`;
   const jwtSecret = randomBytes(32).toString("hex");
@@ -24,7 +24,8 @@ export function createStack({ name, sitePort, infraDir, workDir }) {
   const serviceKey = signToken({ role: "service_role", exp: inOneDay() }, jwtSecret);
   const composeEnv = {
     ...process.env, COMPOSE_PROJECT_NAME: name, JWT_SECRET: jwtSecret, SITE_URL: siteUrl,
-    SITE_PORT: String(sitePort), WEB_PORT: String(webPort), INFRA_DIR: infraDir,
+    SITE_PORT: String(sitePort), WEB_PORT: String(webPort), INFRA_DIR: infraDir, OLD_LOGINS_URL: oldLoginsUrl,
+    NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED: "true",
   };
   let web;
 

@@ -1,11 +1,15 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import type { OldAccountOutcome } from "@/lib/old-account-outcome";
+import { connectOldAccount } from "@/lib/old-sign-in";
 import { finishSignIn, wasCancelled, type SignInAttempt } from "@/lib/platform";
 import {
+  addOldAccountOutcome,
   attemptCookie,
   getReturnUrl,
   notFound,
   PLATFORM_CALLBACK_PATH,
+  readAttempt,
   redirectAfterFailure,
   sessionCookie,
 } from "@/lib/platform-http";
@@ -13,14 +17,6 @@ import { endSession, startSession } from "@/lib/platform-session";
 import { getSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { fetchWynncraftProfileDetails } from "@/lib/wynncraft-profile";
-
-function readAttempt(value: string | undefined): SignInAttempt | null {
-  try {
-    return value ? (JSON.parse(value) as SignInAttempt) : null;
-  } catch {
-    return null;
-  }
-}
 
 async function addWynncraftProfile(userId: string, playerUuid: string) {
   try {
@@ -34,13 +30,23 @@ async function addWynncraftProfile(userId: string, playerUuid: string) {
   }
 }
 
+/** The person is signed in either way. If this fails, both accounts are as they were. */
+async function connect(oldSignIn: string, playerUuid: string): Promise<OldAccountOutcome> {
+  try {
+    return await connectOldAccount(oldSignIn, playerUuid);
+  } catch (error) {
+    console.error("Could not connect an old account:", (error as Error).message);
+    return { outcome: "failed" };
+  }
+}
+
 // react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- OpenID Connect sends the browser back with GET; the state in the cookie protects it.
 export async function GET(request: NextRequest) {
   if (!platformSignInEnabled) return notFound();
 
   const cookie = attemptCookie(request);
   const session = sessionCookie(request);
-  const attempt = readAttempt(cookie.value);
+  const attempt = readAttempt<SignInAttempt>(cookie.value);
   const returnUrl = getReturnUrl(request, attempt?.returnTo);
   let response: NextResponse;
   try {
@@ -51,7 +57,9 @@ export async function GET(request: NextRequest) {
     if (session.value) await endSession(session.value);
 
     after(() => addWynncraftProfile(started.userId, signIn.player.uuid));
-    response = NextResponse.redirect(returnUrl);
+    response = NextResponse.redirect(
+      attempt.oldSignIn ? addOldAccountOutcome(returnUrl, await connect(attempt.oldSignIn, signIn.player.uuid)) : returnUrl
+    );
     session.set(response, started.cookie);
   } catch (error) {
     if (wasCancelled(error)) {
