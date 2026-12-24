@@ -29,7 +29,8 @@ interface SessionRow {
 
 export interface PlatformSession {
   access_token: string;
-  expires_at: number;
+  /** Seconds left, so a computer with the wrong time still knows when to ask again. */
+  expires_in: number;
   user: { id: string; name: string };
 }
 
@@ -129,7 +130,7 @@ async function toSession(row: SessionRow): Promise<PlatformSession> {
   const userId = row.platform_users.user_id;
   return {
     access_token: await signSessionToken({ userId, sessionId: row.id, expiresAt }),
-    expires_at: expiresAt,
+    expires_in: expiresAt - Math.floor(Date.now() / 1000),
     user: { id: userId, name: row.player_name },
   };
 }

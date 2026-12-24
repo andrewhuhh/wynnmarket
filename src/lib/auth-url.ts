@@ -71,3 +71,11 @@ export function replaceAuthRedirectHistory(
     window.history.replaceState(window.history.state, "", cleanUrl);
   }
 }
+
+/** Starts a sign-in on the platform that comes back to the page the person is on. */
+export function getPlatformSignInUrl(options: { choosePlayer?: boolean } = {}) {
+  const page = new URL(getCleanAuthRedirectUrl());
+  const params = new URLSearchParams({ return_to: `${page.pathname}${page.search}${page.hash}` });
+  if (options.choosePlayer) params.set("choose_player", "1");
+  return `/api/platform/sign-in?${params}`;
+}

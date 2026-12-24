@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { platformSignInEnabled } from "@/lib/auth-dialog-events";
-import { finishSignIn, wasCancelled, type ProvenPlayer, type SignInAttempt } from "@/lib/platform";
+import { finishSignIn, wasCancelled, type SignInAttempt } from "@/lib/platform";
 import {
   attemptCookie,
   getReturnUrl,
@@ -9,10 +9,10 @@ import {
   redirectAfterFailure,
   sessionCookie,
 } from "@/lib/platform-http";
-import { endSession, SESSION_LASTS_SECONDS, startSession } from "@/lib/platform-session";
+import { endSession, startSession } from "@/lib/platform-session";
 import { getSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
+import { fetchWynncraftProfileDetails } from "@/lib/wynncraft-profile";
 
 function readAttempt(value: string | undefined): SignInAttempt | null {
   try {
@@ -22,13 +22,11 @@ function readAttempt(value: string | undefined): SignInAttempt | null {
   }
 }
 
-/** Adds rank, guild and characters. Who the player is stays as the platform proved it, whatever Wynncraft answers. */
-async function addWynncraftProfile(userId: string, player: ProvenPlayer) {
+async function addWynncraftProfile(userId: string, playerUuid: string) {
   try {
-    const snapshot = await fetchWynncraftProfileSnapshot(player.uuid);
     const { error } = await createSupabaseAdminClient()
       .from("wynncraft_connections")
-      .update({ ...snapshot, wynncraft_uuid: player.uuid, username: player.name })
+      .update(await fetchWynncraftProfileDetails(playerUuid))
       .eq("user_id", userId);
     if (error) throw error;
   } catch (error) {
@@ -52,9 +50,9 @@ export async function GET(request: NextRequest) {
     const started = await startSession(signIn);
     if (session.value) await endSession(session.value);
 
-    after(() => addWynncraftProfile(started.userId, signIn.player));
+    after(() => addWynncraftProfile(started.userId, signIn.player.uuid));
     response = NextResponse.redirect(returnUrl);
-    session.set(response, started.cookie, SESSION_LASTS_SECONDS);
+    session.set(response, started.cookie);
   } catch (error) {
     if (wasCancelled(error)) {
       response = NextResponse.redirect(returnUrl);

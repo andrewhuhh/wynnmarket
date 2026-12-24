@@ -44,6 +44,7 @@ import { useMounted } from "@/lib/use-mounted";
 import {
   getAuthRedirectState,
   getCleanAuthRedirectUrl,
+  getPlatformSignInUrl,
   replaceAuthRedirectHistory,
 } from "@/lib/auth-url";
 import { GlossaryDialog } from "@/components/layout/glossary-dialog";
@@ -53,7 +54,7 @@ import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
   trackEvent,
 } from "@/lib/analytics";
-import { AUTH_DIALOG_REQUEST_EVENT, signInEnabled } from "@/lib/auth-dialog-events";
+import { AUTH_DIALOG_REQUEST_EVENT, platformSignInEnabled, signInEnabled } from "@/lib/auth-dialog-events";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
@@ -301,6 +302,41 @@ function AuthMenuSection({
   );
 }
 
+function PlatformSignInDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Sign in/up</DialogTitle>
+          <DialogDescription>
+            Use your Minecraft player to save items and post trades. If you linked that player here before, you get
+            your old saved items and trades back.
+          </DialogDescription>
+        </DialogHeader>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 w-full justify-start gap-3"
+          onClick={() => {
+            trackEvent("auth_provider_clicked", { provider: "platform" });
+            window.sessionStorage.setItem(AUTH_SIGN_IN_PENDING_KEY, "platform");
+            window.location.assign(getPlatformSignInUrl());
+          }}
+        >
+          <AuthAvatar className="size-5" />
+          Continue with your Minecraft player
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function AuthDialog({
   open,
   authPending,
@@ -491,7 +527,7 @@ function useAuthSessionSync(
 
     const completeLegacyImplicitRedirect = async () => {
       const redirectState = getAuthRedirectState();
-      if (!redirectState.hasOAuthHashParams) {
+      if (platformSignInEnabled || !redirectState.hasOAuthHashParams) {
         return;
       }
 
@@ -777,6 +813,17 @@ export function AppMenu({
     window.history.replaceState(null, "", url.toString());
   }, [searchParams]);
 
+  useEffect(() => {
+    if (!platformSignInEnabled || searchParams.get("sign_in") !== "failed") return;
+
+    window.sessionStorage.removeItem(AUTH_SIGN_IN_PENDING_KEY);
+    // The menu is on the page more than once, and the ID keeps it to one message.
+    toast.error("Sign in failed", { id: "platform-sign-in-failed", description: "Try again in a moment." });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("sign_in");
+    window.history.replaceState(null, "", url.toString());
+  }, [searchParams]);
+
   const openGlossary = () => {
     trackEvent("dialog_opened", { dialog: "glossary" });
     closeMenu();
@@ -908,12 +955,16 @@ export function AppMenu({
           </DrawerContent>
         </Drawer>
       )}
-      <AuthDialog
-        open={authDialogOpen}
-        authPending={authPending}
-        onOpenChange={setAuthDialogOpen}
-        onProviderSelect={signIn}
-      />
+      {platformSignInEnabled ? (
+        <PlatformSignInDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} />
+      ) : (
+        <AuthDialog
+          open={authDialogOpen}
+          authPending={authPending}
+          onOpenChange={setAuthDialogOpen}
+          onProviderSelect={signIn}
+        />
+      )}
       <GlossaryDialog open={glossaryOpen} onOpenChange={setGlossaryOpen} />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <ChangelogDialog hideTrigger open={changelogOpen} onOpenChange={setChangelogOpen} />

@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { ExternalLink, Loader2, LogOut, RefreshCw, Unlink, User } from "lucide-react";
+import { ExternalLink, Loader2, LogOut, RefreshCw, Unlink, User, Users } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
 import {
@@ -420,28 +421,31 @@ export function ProfileDialog({
           Manage your account and Wynncraft profile connection.
         </DialogDescription>
         <div className="space-y-4">
-          <WynncraftProfileSection
-            connection={connection}
-            profileImageUrl={profileImageUrl}
-            profileUpdatedLabel={profileUpdatedLabel}
-            characterOptions={characterOptions}
-            selectedCharacterId={selectedCharacter?.id ?? ""}
-            onSelectedCharacterChange={(nextSelectedCharacterId) => {
-              trackEvent("wynncraft_character_selected", {
-                source: "profile_dialog",
-                has_connection: Boolean(connection),
-              });
-              dispatchProfile({ selectedCharacterId: nextSelectedCharacterId });
-            }}
-            onRefresh={refreshWynncraft}
-            onDisconnect={disconnectWynncraft}
-            onConnect={connectWynncraft}
-            status={{
-              refresh: isRefreshing ? "loading" : "idle",
-              disconnect: isDisconnecting ? "loading" : "idle",
-              connect: isLinking ? "loading" : session ? "ready" : "disabled",
-            }}
-          />
+          {/* Signing in links the player, so there is nothing to connect. */}
+          {connection || !platformSignInEnabled ? (
+            <WynncraftProfileSection
+              connection={connection}
+              profileImageUrl={profileImageUrl}
+              profileUpdatedLabel={profileUpdatedLabel}
+              characterOptions={characterOptions}
+              selectedCharacterId={selectedCharacter?.id ?? ""}
+              onSelectedCharacterChange={(nextSelectedCharacterId) => {
+                trackEvent("wynncraft_character_selected", {
+                  source: "profile_dialog",
+                  has_connection: Boolean(connection),
+                });
+                dispatchProfile({ selectedCharacterId: nextSelectedCharacterId });
+              }}
+              onRefresh={refreshWynncraft}
+              onDisconnect={disconnectWynncraft}
+              onConnect={connectWynncraft}
+              status={{
+                refresh: isRefreshing ? "loading" : "idle",
+                disconnect: isDisconnecting ? "loading" : "idle",
+                connect: isLinking ? "loading" : session ? "ready" : "disabled",
+              }}
+            />
+          ) : null}
 
           <AccountSection
             loadState={loadState}
@@ -565,14 +569,26 @@ function WynncraftProfileSection({
                 )}
                 Refresh
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={onDisconnect} disabled={status.disconnect === "loading"}>
-                {status.disconnect === "loading" ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Unlink className="size-4" />
-                )}
-                Disconnect
-              </Button>
+              {platformSignInEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.location.assign(getPlatformSignInUrl({ choosePlayer: true }))}
+                >
+                  <Users className="size-4" />
+                  Switch player
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={onDisconnect} disabled={status.disconnect === "loading"}>
+                  {status.disconnect === "loading" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Unlink className="size-4" />
+                  )}
+                  Disconnect
+                </Button>
+              )}
             </div>
           </div>
 
@@ -675,7 +691,11 @@ function AccountSection({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {signInEnabled ? "Sign in to link Wynncraft." : "Sign-in isn't available yet."}
+          {platformSignInEnabled
+            ? "Sign in with your Minecraft player."
+            : signInEnabled
+              ? "Sign in to link Wynncraft."
+              : "Sign-in isn't available yet."}
         </p>
       )}
       {!session && isSupabaseConfigured && signInEnabled ? (

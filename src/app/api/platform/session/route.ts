@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { platformSignInEnabled } from "@/lib/auth-dialog-events";
 import { notFound, sessionCookie } from "@/lib/platform-http";
-import { endSession, readSession, SESSION_LASTS_SECONDS } from "@/lib/platform-session";
+import { endSession, readSession } from "@/lib/platform-session";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await readSession(cookie.value);
     const response = NextResponse.json({ session }, { headers: NO_STORE });
-    if (session) cookie.set(response, cookie.value, SESSION_LASTS_SECONDS);
+    if (session) cookie.set(response, cookie.value);
     else cookie.clear(response);
     return response;
   } catch (error) {

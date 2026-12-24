@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformSignInEnabled } from "@/lib/auth-dialog-events";
 import { getAuthenticatedUser, getBearerToken } from "@/lib/request-user";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
+import { fetchWynncraftProfileDetails, fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
 
 export async function POST(request: NextRequest) {
   if (!getBearerToken(request)) {
@@ -31,7 +32,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const snapshot = await fetchWynncraftProfileSnapshot(connection.wynncraft_uuid);
+    const fetchProfile = platformSignInEnabled ? fetchWynncraftProfileDetails : fetchWynncraftProfileSnapshot;
+    const snapshot = await fetchProfile(connection.wynncraft_uuid);
     const { data, error } = await supabase
       .from("wynncraft_connections")
       .update(snapshot)

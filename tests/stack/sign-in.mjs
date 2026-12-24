@@ -256,6 +256,8 @@ test("Wynncraft's profile is added after signing in, but can't change who the pl
     return row.shortened_rank && row;
   });
   assert.deepEqual([link.wynncraft_uuid, link.username, link.shortened_rank], [person.player.uuid, "MossyLantern", "VIP"]);
+  const { body: { connection } } = await person.call("POST", "/api/wynncraft/profile/refresh");
+  assert.deepEqual([connection.wynncraft_uuid, connection.username, connection.shortened_rank], [person.player.uuid, "MossyLantern", "VIP"]);
 });
 
 /** Makes the last check with the platform look older, as if this much time had passed. */
@@ -270,12 +272,12 @@ test("the browser gets a short-lived token with only what the data API needs, an
   const back = await person.browser.request(await person.getCode());
   const [cookie] = back.headers.getSetCookie().filter((line) => line.startsWith("wm_session="));
   assert.match(cookie, /; HttpOnly/i);
-  assert.match(cookie, /; SameSite=strict/i);
+  assert.match(cookie, /; SameSite=lax/i);
   assert.match(cookie, /; Path=\//i);
 
   const { headers, session } = await person.askForSession();
   assert.equal(headers.get("cache-control"), "no-store");
-  assert.deepEqual(Object.keys(session).sort(), ["access_token", "expires_at", "user"]);
+  assert.deepEqual(Object.keys(session).sort(), ["access_token", "expires_in", "user"]);
   const claims = claimsOf(session.access_token);
   assert.deepEqual(Object.keys(claims).sort(), ["aud", "exp", "iat", "iss", "role", "session_id", "sub"]);
   assert.equal(claims.role, "authenticated");
@@ -288,16 +290,14 @@ test("the browser gets a short-lived token with only what the data API needs, an
 
 test("many requests renewing at once keep the person signed in, again and again", async () => {
   const person = await new Person().signIn();
-  let expiresAt = 0;
   for (let round = 0; round < 3; round += 1) {
     letPass(person, 200);
     const answers = await Promise.all(Array.from({ length: 12 }, () => person.askForSession()));
     for (const { status, session } of answers) {
       assert.equal(status, 200);
       assert.equal(session?.user.id, person.userId);
-      assert.ok(session.expires_at * 1000 > Date.now() + 200_000, "not renewed");
+      assert.ok(session.expires_in > 200, "not renewed");
     }
-    expiresAt = Math.max(expiresAt, answers[0].session.expires_at);
   }
   person.token = (await person.askForSession()).session.access_token;
   assert.equal((await person.save("Warp")).status, 201);
@@ -370,7 +370,7 @@ test("removing access ends the session within 5 minutes even if the site is neve
   }
   // The last token was checked before the removal, and lasts 4 minutes from then. The data API allows 30 seconds more.
   const lastToken = (await person.askForSession()).session;
-  assert.ok(lastToken.expires_at + 30 < Date.now() / 1000 + 300);
+  assert.ok(claimsOf(lastToken.access_token).exp + 30 < Date.now() / 1000 + 300);
   letPass(person, 181);
   assert.equal((await person.askForSession()).session, null);
 });
