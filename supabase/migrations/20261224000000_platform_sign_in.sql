@@ -48,9 +48,10 @@ begin
     select (array_agg(link.user_id))[1] into found_user
     from public.wynncraft_connections link
     where replace(lower(link.wynncraft_uuid), '-', '') = player_key
-      and jsonb_typeof(link.raw_identity -> 'profiles') = 'object'
       and exists (
-        select from jsonb_object_keys(link.raw_identity -> 'profiles') proven
+        select from jsonb_object_keys(
+          case jsonb_typeof(link.raw_identity -> 'profiles') when 'object' then link.raw_identity -> 'profiles' else '{}' end
+        ) proven
         where replace(lower(proven), '-', '') = player_key
       )
       and not exists (select from public.platform_users taken where taken.user_id = link.user_id)

@@ -206,15 +206,18 @@ for (const [spelling, spell] of Object.entries({
 }
 
 test("a link Wynncraft never confirmed gives nobody else's data away", async () => {
-  const player = newPlayer("RealOwner");
-  const pretender = await oldUser(player.uuid, { wynncraftSaid: {} });
-  const owner = await new Person(player).signIn();
+  for (const says of [() => ({}), () => null, (uuid) => ({ profiles: [uuid] }), (uuid) => ({ profiles: uuid }), () => ({ profiles: { [randomUUID()]: {} } })]) {
+    const player = newPlayer("RealOwner");
+    const wynncraftSaid = says(player.uuid);
+    const pretender = await oldUser(player.uuid, { wynncraftSaid });
+    const owner = await new Person(player).signIn();
 
-  assert.notEqual(owner.userId, pretender);
-  assert.deepEqual(await owner.saved(), []);
-  assert.deepEqual(await owner.trades(), []);
-  assert.equal(playersOf(pretender), "", "the unconfirmed link is still there");
-  assert.equal(stack.psql(`select count(*) from saved_items where user_id = '${pretender}'`), "1", "the old user's own items must stay");
+    assert.notEqual(owner.userId, pretender, JSON.stringify(wynncraftSaid));
+    assert.deepEqual(await owner.saved(), []);
+    assert.deepEqual(await owner.trades(), []);
+    assert.equal(playersOf(pretender), "", "the unconfirmed link is still there");
+    assert.equal(stack.psql(`select count(*) from saved_items where user_id = '${pretender}'`), "1", "the old user's own items must stay");
+  }
 });
 
 test("two old users linked to one player are not guessed between, and both keep their data", async () => {
