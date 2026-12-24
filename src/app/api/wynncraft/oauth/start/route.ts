@@ -21,7 +21,9 @@ function getSafeReturnTo(value: unknown) {
 
 export async function POST(request: NextRequest) {
   // With platform sign-in, the player someone signs in as is the one that is linked.
-  if (platformSignInEnabled) return new NextResponse(null, { status: 404 });
+  if (platformSignInEnabled) {
+    return NextResponse.json({ error: "Signing in links your player.", code: "platform_sign_in" }, { status: 503 });
+  }
 
   const clientId = process.env.WYNNCRAFT_CLIENT_ID;
 

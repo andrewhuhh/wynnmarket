@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformSignInEnabled } from "@/lib/auth-dialog-events";
 import { getSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
@@ -38,6 +39,9 @@ function normalizeMinecraftUuid(uuid: string) {
 
 // react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- OAuth callbacks must be GET redirects; the signed state cookie protects the account-link side effect.
 export async function GET(request: NextRequest) {
+  // Someone who was partway through when platform sign-in was turned on would get a second player.
+  if (platformSignInEnabled) return new NextResponse(null, { status: 404 });
+
   const error = request.nextUrl.searchParams.get("error");
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");

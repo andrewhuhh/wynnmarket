@@ -67,7 +67,18 @@ WYNNCRAFT_CLIENT_SECRET=your_wynncraft_application_secret
 WYNNCRAFT_OAUTH_APPLICATION_TYPE=private
 # Production also requires SUPABASE_SECRET_KEY (preferred) or SUPABASE_SERVICE_ROLE_KEY
 # to sign OAuth state and persist verified Wynncraft connections.
+
+# Sign-in through the shared platform, instead of Google, Discord and Wynncraft linking. Off unless this is true
+NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED=
+PLATFORM_URL=
+PLATFORM_CLIENT_ID=
+PLATFORM_CLIENT_SECRET=
+# The secret the database API checks tokens with. It can act as any user, so only the server may have it
+SUPABASE_JWT_SECRET=
 ```
+
+On the platform, register `/api/platform/callback` as the return address and `/api/platform/logout` as the logout address.
+Before the platform sign-in migration, run [`auth-grants.sql`](tests/stack/auth-grants.sql) as the database's `postgres` user.
 
 ### 3. Run Development Server
 
@@ -144,7 +155,8 @@ docker build --target jobs -t wynnmarket-jobs .
 ```
 
 `NEXT_PUBLIC_*` values are fixed when the image is built. Add
-`NEXT_PUBLIC_SIGN_IN_ENABLED=false` to hide every sign-in button. Everything else is read at runtime. Set `SUPABASE_URL` to an
+`NEXT_PUBLIC_SIGN_IN_ENABLED=false` to hide every sign-in button, or `NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED=true` to sign
+in through the platform. Everything else is read at runtime. Set `SUPABASE_URL` to an
 internal address if the server should not reach the database API through the public one. Run the site behind Cloudflare
 and nothing else: rate limits trust its `CF-Connecting-IP` header.
 

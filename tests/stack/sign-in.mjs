@@ -1,6 +1,7 @@
 // Checks platform sign-in on the whole site, against the real platform with a stand-in for Microsoft.
 //   INFRA_DIR=<infra>/projects/wynnmarket PLATFORM_DIR=<platform repo, after npm ci> node --test tests/stack/sign-in.mjs
-// Needs Docker. Uses made-up players only. See README.md here for the settings.
+// Needs Docker. Uses made-up players only. SLOW=1 adds a check that takes 5 minutes.
+// STACK_NAME names the containers, SITE_PORT and the three after it are used, and STACK_DIR keeps the built site and its log.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -571,4 +572,63 @@ test("the old sign-in service does nothing for a platform token, for new and old
       assert.ok([401, 403].includes(answer.status), `${who} ${method} ${path}: ${answer.status} ${JSON.stringify(answer.body)}`);
     }
   }
+});
+
+test("removing access just after a check still ends everything within 5 minutes", { skip: !process.env.SLOW }, async () => {
+  const person = await new Person().signIn();
+  notices.lost = true;
+  try {
+    await person.removeAccess();
+    const removedAt = Date.now();
+    const canRead = async () => (await person.call("GET", "/rest/v1/saved_items")).status === 200;
+    assert.ok(await canRead());
+    // An open page keeps asking, and tries every token it gets.
+    while ((await canRead()) || (await person.askForSession()).session) {
+      person.token = (await person.askForSession()).session?.access_token ?? person.token;
+      assert.ok(Date.now() - removedAt < 300_000, "still signed in after 5 minutes");
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    console.log(`All access ended ${Math.round((Date.now() - removedAt) / 1000)} seconds after it was removed, with the notice lost.`);
+  } finally {
+    notices.lost = false;
+  }
+});
+
+test("the live site's own check passes with platform sign-in on", () => {
+  const { passed, output } = stack.runLiveCheck();
+  assert.ok(passed, output);
+});
+
+test("with the setting off, everything is as it was", async (t) => {
+  const beforeSwitch = await new Person().signIn();
+  // Even with the platform's settings still there.
+  const site = stack.buildSite("without-platform");
+  await stack.startSite(site, { ...platformSettings, WYNNCRAFT_CLIENT_ID: "made-up", WYNNCRAFT_CLIENT_SECRET: "made-up" });
+
+  await t.test("the platform's addresses are gone, and its sessions with them", async () => {
+    for (const [method, path] of [["GET", "sign-in"], ["GET", "callback"], ["GET", "session"], ["DELETE", "session"], ["POST", "logout"]]) {
+      assert.equal((await beforeSwitch.browser.request(`${siteUrl}/api/platform/${path}`, { method })).status, 404, `${method} ${path}`);
+    }
+    assert.equal((await beforeSwitch.postTrade()).status, 401);
+  });
+
+  await t.test("the old sign-in works on the site and at the data address", async () => {
+    const player = newPlayer("OldName");
+    const old = new Person(player);
+    old.userId = await oldUser(player.uuid);
+    old.token = signToken({ sub: old.userId, role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 600 }, stack.jwtSecret);
+    assert.deepEqual(await old.saved(), ["Old Oblivion"]);
+    assert.deepEqual(await old.trades(), ["Old active: active", "Old sold: sold"]);
+    assert.equal((await old.postTrade()).status, 201);
+
+    const { status, body } = await old.call("POST", "/api/wynncraft/oauth/start", { returnTo: "/" });
+    assert.equal(status, 200);
+    assert.equal(new URL(body.url).searchParams.get("redirect_uri"), `${siteUrl}/api/wynncraft/oauth/callback`);
+  });
+
+  await t.test("the live site's own check passes, without any of the new settings", async () => {
+    await stack.startSite(site, { NODE_OPTIONS: platformSettings.NODE_OPTIONS });
+    const { passed, output } = stack.runLiveCheck();
+    assert.ok(passed, output);
+  });
 });
