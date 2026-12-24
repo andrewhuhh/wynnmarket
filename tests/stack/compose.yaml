@@ -1,4 +1,5 @@
 # The parts around the site, for tests. Every value comes from stack.mjs, which also runs the site itself.
+# NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED does here what it does on the live server.
 x-gotrue: &gotrue-image supabase/gotrue:v2.200.0
 
 services:
@@ -47,6 +48,7 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_DB_MAX_ROWS: 10000
       PGRST_OPENAPI_MODE: disabled
+      PGRST_DB_PRE_REQUEST: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:+public.require_platform_sign_in}
 
   # The site runs on this computer, next to the platform, so both are at the same address for it and for a browser.
   web:
@@ -56,6 +58,8 @@ services:
 
   proxy:
     image: caddy:2-alpine
+    environment:
+      PLATFORM_SIGN_IN: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:-}
     volumes: ["${INFRA_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro"]
     ports: ["127.0.0.1:${SITE_PORT}:80"]
 

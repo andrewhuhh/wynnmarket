@@ -87,3 +87,22 @@ $$;
 
 revoke all on function public.connect_old_user(text, uuid) from public, anon, authenticated;
 grant execute on function public.connect_old_user(text, uuid) to service_role;
+
+-- With platform sign-in on, the data API runs this before every request (PGRST_DB_PRE_REQUEST).
+-- Supabase Auth's tokens are signed with the same secret as the site's, so who issued them is what tells them apart.
+create function public.require_platform_sign_in()
+returns void
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  if current_user = 'authenticated'
+    and current_setting('request.jwt.claims', true)::jsonb ->> 'iss' is distinct from 'wynnmarket' then
+    raise sqlstate 'PT401' using message = 'Sign in with your Minecraft player.';
+  end if;
+end;
+$$;
+
+revoke all on function public.require_platform_sign_in() from public;
+grant execute on function public.require_platform_sign_in() to anon, authenticated, service_role;

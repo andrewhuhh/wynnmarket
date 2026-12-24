@@ -937,6 +937,64 @@ test("connecting only ever returns to this site", async () => {
   }
 });
 
+/** A token Supabase Auth itself gives for this login, as the site got them before the switch. */
+async function supabaseToken(login) {
+  const query = new URLSearchParams({ provider: "discord", redirect_to: `${siteUrl}/saved` });
+  const start = await fetch(`${siteUrl}/auth/v1/authorize?${query}`, { redirect: "manual" });
+  const back = await fetch(oldLogins.agree(start.headers.get("location"), login), { redirect: "manual" });
+  const token = new URLSearchParams(new URL(back.headers.get("location")).hash.slice(1)).get("access_token");
+  assert.ok(token, "Supabase Auth gave no token");
+  return token;
+}
+
+test("an old account can't be used at the data address, even with a token Supabase Auth gave it", async () => {
+  const old = await unlinkedUser({ saved: ["Warp"], trades: ["Old trade"] });
+  const token = await supabaseToken(old.login);
+  assert.equal(claimsOf(token).sub, old.id);
+  const before = dataOf(old.id);
+  const own = `user_id=eq.${old.id}`;
+  for (const [method, path, body] of [
+    ["GET", "/rest/v1/saved_items"],
+    ["POST", "/rest/v1/saved_items", { user_id: old.id, item_key: "idol", item_name: "Idol" }],
+    ["PATCH", `/rest/v1/saved_items?${own}`, { item_name: "Changed" }],
+    ["DELETE", `/rest/v1/saved_items?${own}`],
+    ["GET", `/rest/v1/market_listings?${own}`],
+    ["PATCH", `/rest/v1/market_listings?${own}`, { note: "Changed" }],
+    ["DELETE", `/rest/v1/market_listings?${own}`],
+    ["DELETE", `/rest/v1/wynncraft_connections?${own}`],
+    ["GET", "/rest/v1/items?limit=1"],
+    ["POST", "/rest/v1/rpc/get_listing_stats_for_items", { entries: [] }],
+  ]) {
+    const { status, body: answer } = await call(method, path, { token, body });
+    assert.equal(status, 401, `${method} ${path}: ${status} ${JSON.stringify(answer)}`);
+  }
+  assert.equal(dataOf(old.id), before);
+
+  assert.equal((await call("GET", "/rest/v1/items?limit=1")).body.length, 1, "visitors must still read items");
+  assert.ok((await call("GET", `/rest/v1/saved_items?${own}`, { key: stack.serviceKey, token: stack.serviceKey })).body.length, "the site's own jobs must still work");
+  assert.equal((await (await new Person().signIn()).save("Warp")).status, 201);
+});
+
+test("from outside, the old sign-in service does nothing but bring people back from Google or Discord", async () => {
+  const old = await unlinkedUser();
+  const token = await supabaseToken(old.login);
+  const fromOutside = { "cf-connecting-ip": "203.0.113.9" };
+  for (const [method, path, body] of [
+    ["GET", "/auth/v1/user"],
+    ["PUT", "/auth/v1/user", { data: { name: "Changed" } }],
+    ["GET", "/auth/v1/authorize?provider=discord"],
+    ["POST", "/auth/v1/token?grant_type=refresh_token", { refresh_token: "made-up" }],
+    ["POST", "/auth/v1/logout"],
+    ["GET", "/auth/v1/settings"],
+    ["GET", "/auth/v1/callback/../user"],
+    ["GET", "/auth/v1/%75ser"],
+    ["GET", "/auth/v1//user"],
+  ]) {
+    const { status } = await call(method, path, { token, body, headers: fromOutside });
+    assert.equal(status, 404, `${method} ${path}: ${status}`);
+  }
+});
+
 test("removing access just after a check still ends everything within 5 minutes", { skip: !process.env.SLOW }, async () => {
   const person = await new Person().signIn();
   notices.lost = true;
@@ -964,12 +1022,13 @@ test("the live site's own check passes with platform sign-in on", () => {
 
 test("with the setting off, everything is as it was", async (t) => {
   const beforeSwitch = await new Person().signIn();
+  stack.turnPlatformSignInOff();
   // Even with the platform's settings still there.
   const site = stack.buildSite("without-platform");
   await stack.startSite(site, { ...platformSettings, WYNNCRAFT_CLIENT_ID: "made-up", WYNNCRAFT_CLIENT_SECRET: "made-up" });
 
   await t.test("the platform's addresses are gone, and its sessions with them", async () => {
-    for (const [method, path] of [["GET", "sign-in"], ["GET", "callback"], ["GET", "session"], ["DELETE", "session"], ["POST", "logout"]]) {
+    for (const [method, path] of [["GET", "sign-in"], ["GET", "callback"], ["GET", "session"], ["DELETE", "session"], ["POST", "logout"], ["POST", "old-sign-in"], ["GET", "old-sign-in/callback"]]) {
       assert.equal((await beforeSwitch.browser.request(`${siteUrl}/api/platform/${path}`, { method })).status, 404, `${method} ${path}`);
     }
     assert.equal((await beforeSwitch.postTrade()).status, 401);
@@ -987,6 +1046,13 @@ test("with the setting off, everything is as it was", async (t) => {
     const { status, body } = await old.call("POST", "/api/wynncraft/oauth/start", { returnTo: "/" });
     assert.equal(status, 200);
     assert.equal(new URL(body.url).searchParams.get("redirect_uri"), `${siteUrl}/api/wynncraft/oauth/callback`);
+  });
+
+  await t.test("someone new can still sign up with Discord, and use what they get", async () => {
+    const token = await supabaseToken(oldLogins.newLogin(`${randomUUID()}@example.invalid`));
+    const userId = claimsOf(token).sub;
+    assert.equal((await call("GET", "/auth/v1/user", { token, headers: { "cf-connecting-ip": "203.0.113.9" } })).body.id, userId);
+    assert.equal((await call("POST", "/rest/v1/saved_items", { token, body: { user_id: userId, item_key: "warp", item_name: "Warp" } })).status, 201);
   });
 
   await t.test("the live site's own check passes, without any of the new settings", async () => {

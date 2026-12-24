@@ -68,6 +68,12 @@ export function createStack({ name, sitePort, infraDir, workDir, oldLoginsUrl })
       compose("up", "-d", "rest", "web", "proxy");
     },
 
+    /** As emptying the setting in .env and running `docker compose up -d` does. The site itself needs a new build. */
+    turnPlatformSignInOff() {
+      composeEnv.NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED = "";
+      compose("up", "-d", "auth", "rest", "proxy");
+    },
+
     /** Builds the site into its own folder. The public settings are fixed at this point, as in the Dockerfile. */
     buildSite(folder, publicSettings = {}) {
       const target = join(workDir, folder);
