@@ -436,3 +436,139 @@ test("signing in only ever returns to this site", async () => {
     assert.equal(back.headers.get("location"), `${siteUrl}/`, address);
   }
 });
+
+/** The victim's token, spoiled in every way someone without the signing secret could present it. */
+function badTokens(victim, attacker) {
+  const claims = claimsOf(victim.token);
+  const [, victimPayload] = victim.token.split(".");
+  const [header, , signature] = attacker.token.split(".");
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  return {
+    "expired": signToken({ ...claims, iat: now - 300, exp: now - 31 }, stack.jwtSecret),
+    "signed with another secret": signToken(claims, "x".repeat(64)),
+    "signed with the public key": signToken(claims, stack.anonKey),
+    "unsigned": `${encode({ alg: "none", typ: "JWT" })}.${victimPayload}.`,
+    "claims swapped under a real signature": `${header}.${victimPayload}.${signature}`,
+  };
+}
+
+test("nobody can read or change someone else's private data at the data address", async () => {
+  const [victim, attacker] = [await new Person(newPlayer("Victim")).signIn(), await new Person(newPlayer("Attacker")).signIn()];
+  const secret = `private-${randomUUID()}`;
+  stack.psql(`
+    insert into saved_items (user_id, item_key, item_name) values ('${victim.userId}', 'warp', '${secret}');
+    update wynncraft_connections set rank = '${secret}' where user_id = '${victim.userId}';
+    insert into market_listings (user_id, side, item_name, price, note, status, lister_uuid, lister_username)
+      values ('${victim.userId}', 'sell', 'Warp', 5, '${secret}', 'sold', '${victim.player.uuid}', 'Victim');
+    insert into survey_responses (campaign_id, survey_type, response) values ('${secret}', 'test', '{}');
+    insert into estimate_api_keys (key_hash, label) values ('${"0".repeat(64)}', '${secret}');
+    insert into api_rate_limit_buckets (key, window_start) values ('${secret}', now());`);
+
+  // What each private table holds of the victim's, how to point at it, and a change to try.
+  const refreshToken = stack.psql(`select refresh_token from platform_sessions where player_uuid = '${victim.player.uuid}'`);
+  const own = `user_id=eq.${victim.userId}`;
+  const tables = {
+    saved_items: [own, { item_name: "stolen" }, { user_id: victim.userId, item_key: "planted", item_name: "planted" }],
+    wynncraft_connections: [own, { username: "stolen" }, { user_id: attacker.userId, wynncraft_uuid: victim.player.uuid, username: "Victim" }],
+    market_listings: [own, { note: "stolen" }, { user_id: victim.userId, side: "sell", item_name: "planted", price: 1, lister_uuid: victim.player.uuid, lister_username: "Victim" }],
+    survey_responses: [`campaign_id=eq.${secret}`, { survey_type: "stolen" }, { campaign_id: "planted", survey_type: "planted", response: {} }],
+    estimate_api_keys: [`label=eq.${secret}`, { active: false }, { key_hash: "1".repeat(64), label: "planted" }],
+    api_rate_limit_buckets: [`key=eq.${secret}`, { count: 0 }, { key: "planted", window_start: new Date().toISOString() }],
+    platform_users: [own, { user_id: attacker.userId }, { player_uuid: randomUUID(), user_id: attacker.userId }],
+    platform_sessions: [`player_uuid=eq.${victim.player.uuid}`, { player_uuid: attacker.player.uuid },
+      { cookie_hash: "planted", player_uuid: victim.player.uuid, player_name: "Victim", refresh_token: "planted", checked_at: new Date().toISOString() }],
+  };
+  const everything = () => Object.keys(tables).map((table) => stack.psql(`select t::text from ${table} t order by 1`)).join("\n");
+  const before = everything();
+  assert.equal(before.split(secret).length - 1, 6, "the made-up private data is missing");
+
+  const bad = badTokens(victim, attacker);
+  const attackers = { ...bad, "the attacker's own": attacker.token, "none": undefined };
+  for (const [kind, token] of Object.entries(attackers)) {
+    for (const [table, [where, change, planted]] of Object.entries(tables)) {
+      const attempts = [
+        ["GET", `/rest/v1/${table}?select=*`],
+        ["GET", `/rest/v1/${table}?${where}`],
+        ["PATCH", `/rest/v1/${table}?${where}`, change],
+        ["DELETE", `/rest/v1/${table}?${where}`],
+        ["POST", `/rest/v1/${table}`, planted],
+        ["POST", `/rest/v1/${table}`, planted, { prefer: "resolution=merge-duplicates" }],
+      ];
+      for (const [method, path, body, headers] of attempts) {
+        const answer = await call(method, path, { token, body, headers });
+        const what = `${method} ${table} with ${kind === "none" ? "no token" : `a token that is ${kind}`}`;
+        const text = JSON.stringify(answer.body);
+        if (kind in bad) assert.equal(answer.status, 401, what);
+        assert.ok(answer.status < 500, `${what}: ${answer.status} ${text}`);
+        assert.ok(!text.includes(secret) && !text.includes(refreshToken), `${what} showed private data`);
+        if (method === "POST") assert.ok(answer.status >= 400, `${what} was accepted: ${text}`);
+        else if (path.includes(where) && answer.status < 300) assert.equal(text, "[]", `${what} found something`);
+      }
+    }
+  }
+  assert.equal(everything(), before, "something changed");
+
+  // Nothing else the data API offers shows it either: every table, view and function.
+  const relations = stack.psql("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm', 'p')").split("\n");
+  for (const token of [attacker.token, undefined]) {
+    for (const relation of relations) {
+      const { body } = await call("GET", `/rest/v1/${relation}?select=*`, { token });
+      assert.ok(!JSON.stringify(body).includes(secret), `${relation} shows private data`);
+    }
+    const { status } = await call("POST", "/rest/v1/rpc/sign_in_platform_player", { token, body: { player: victim.player.uuid, player_name: "Victim" } });
+    assert.ok(status === 401 || status === 403 || status === 404, `sign_in_platform_player answered ${status}`);
+  }
+
+  // The same attempts work for the owner, so the refusals above mean something.
+  assert.deepEqual(await victim.saved(), [secret]);
+  assert.equal((await victim.call("PATCH", `/rest/v1/saved_items?${own}`, { item_name: "Mine" })).body[0].item_name, "Mine");
+  assert.equal((await victim.call("DELETE", `/rest/v1/saved_items?${own}`)).body.length, 1);
+});
+
+test("the site's own addresses refuse the same tokens, and other people's trades", async () => {
+  const [victim, attacker] = [await new Person(newPlayer("Victim")).signIn(), await new Person(newPlayer("Attacker")).signIn()];
+  const { body: { listing } } = await victim.postTrade("Victim's trade");
+  const old = await oldUser(randomUUID());
+  const forAnotherAudience = signToken({ ...claimsOf(victim.token), aud: "somewhere-else" }, stack.jwtSecret);
+  const supabaseToken = signToken({ sub: old, role: "authenticated", aud: "authenticated", iss: `${siteUrl}/auth/v1`, exp: Math.floor(Date.now() / 1000) + 600 }, stack.jwtSecret);
+
+  for (const [kind, token] of Object.entries({ ...badTokens(victim, attacker), "for another audience": forAnotherAudience, "from the old sign-in": supabaseToken, "none": undefined })) {
+    for (const [method, path, body] of [
+      ["POST", "/api/trade/listings", { side: "sell", itemName: "Test Ingot", amount: 1, price: 1 }],
+      ["PATCH", `/api/trade/listings/${listing.id}`, { action: "sold" }],
+      ["DELETE", `/api/trade/listings/${listing.id}`],
+      ["POST", "/api/wynncraft/profile/refresh"],
+    ]) {
+      const { status } = await call(method, path, { token, body });
+      assert.equal(status, 401, `${method} ${path}, token: ${kind}`);
+    }
+    const mine = await call("GET", "/api/trade/listings?mine=1", { token });
+    assert.ok(mine.status === 401 || mine.body.listings.length === 0, `own trades, token: ${kind}`);
+  }
+  for (const [method, body] of [["PATCH", { action: "sold" }], ["DELETE"]]) {
+    const { status } = await attacker.call(method, `/api/trade/listings/${listing.id}`, body);
+    assert.ok(status === 403 || status === 404, `${method} someone else's trade: ${status}`);
+  }
+  assert.deepEqual(await victim.trades(), ["Victim's trade: active"]);
+});
+
+test("the old sign-in service does nothing for a platform token, for new and old users", async () => {
+  const oldPlayer = newPlayer("OldPlayer");
+  const oldUserId = await oldUser(oldPlayer.uuid);
+  const [fresh, matched] = [await new Person().signIn(), await new Person(oldPlayer).signIn()];
+  assert.equal(matched.userId, oldUserId);
+  for (const [who, person] of Object.entries({ fresh, matched })) {
+    for (const [method, path, body] of [
+      ["GET", "/auth/v1/user"],
+      ["PUT", "/auth/v1/user", { email: "taken@example.invalid" }],
+      ["PUT", "/auth/v1/user", { password: "a-made-up-password" }],
+      ["POST", "/auth/v1/factors", { factor_type: "totp", friendly_name: "x" }],
+      ["GET", "/auth/v1/user/identities/authorize?provider=discord&skip_http_redirect=true"],
+      ["GET", "/auth/v1/admin/users"],
+    ]) {
+      const answer = await person.call(method, path, body);
+      assert.ok([401, 403].includes(answer.status), `${who} ${method} ${path}: ${answer.status} ${JSON.stringify(answer.body)}`);
+    }
+  }
+});
