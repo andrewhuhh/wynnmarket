@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@supabase/supabase-js";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { createPlatformClient } from "@/lib/platform-client";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

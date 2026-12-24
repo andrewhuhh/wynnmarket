@@ -7,7 +7,7 @@ import {
   createOAuthStateCookieValue,
   WYNNCRAFT_OAUTH_STATE_COOKIE,
 } from "@/lib/wynncraft-oauth";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { getAuthenticatedUser, getBearerToken } from "@/lib/request-user";
 import { getSiteUrl } from "@/lib/site-url";
 

@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
-import { notFound, sessionCookie } from "@/lib/platform-http";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { NO_STORE, notFound, sessionCookie } from "@/lib/platform-http";
 import { endSession, readSession } from "@/lib/platform-session";
-
-const NO_STORE = { "Cache-Control": "no-store" };
 
 /** Who is signed in, with a token for the data API that lasts a few minutes. The platform's own tokens stay on the server. */
 export async function GET(request: NextRequest) {

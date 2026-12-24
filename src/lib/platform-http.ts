@@ -7,6 +7,8 @@ const MAX_RETURN_TO_LENGTH = 1000;
 export const PLATFORM_CALLBACK_PATH = "/api/platform/callback";
 export const OLD_SIGN_IN_CALLBACK_PATH = "/api/platform/old-sign-in/callback";
 
+export const NO_STORE = { "Cache-Control": "no-store" };
+
 export const notFound = () => new NextResponse(null, { status: 404 });
 
 /**

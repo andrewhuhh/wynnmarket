@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { getSiteUrl } from "@/lib/site-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";

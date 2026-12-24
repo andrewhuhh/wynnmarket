@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { addOldAccountOutcome } from "@/lib/old-account-outcome";
 import { finishOldSignIn, rememberOldSignIn, type OldSignInAttempt } from "@/lib/old-sign-in";
 import { startSignIn } from "@/lib/platform";

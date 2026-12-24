@@ -37,7 +37,8 @@ import {
 import { getTradeSuggestedPrice } from "@/lib/trade-suggested-price";
 import { parseDisplayedStatValue } from "@/app/items/[name]/components/stat-input-utils";
 import { isAscendedItemName } from "@/lib/ascended-items";
-import { platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { trackEvent } from "@/lib/analytics";
 import { supabaseBrowser } from "@/lib/supabase-client";
 import type { Item } from "@/lib/supabase";

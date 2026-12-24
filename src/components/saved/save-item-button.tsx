@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { trackEvent } from "@/lib/analytics";
-import { platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { cn, getRarityTextClass } from "@/lib/utils";
 import { useSavedItems } from "@/lib/saved-items";
 

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { startSignIn } from "@/lib/platform";
 import {
   attemptCookie,

@@ -1,11 +1,9 @@
 import { errors } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { InvalidLogoutNotice, readLogoutNotice } from "@/lib/platform";
-import { notFound } from "@/lib/platform-http";
+import { NO_STORE, notFound } from "@/lib/platform-http";
 import { endSessionsOf } from "@/lib/platform-session";
-
-const NO_STORE = { "Cache-Control": "no-store" };
 
 const isInvalid = (error: unknown) =>
   error instanceof InvalidLogoutNotice || (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout));

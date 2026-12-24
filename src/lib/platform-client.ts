@@ -72,7 +72,7 @@ export function createPlatformClient(url: string, key: string): SupabaseClient {
     },
     onAuthStateChange(listener: Listener) {
       listeners.add(listener);
-      return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
+      return { data: { subscription: { unsubscribe: () => void listeners.delete(listener) } } };
     },
     async signOut() {
       await loading?.catch(() => undefined);
@@ -89,7 +89,7 @@ export function createPlatformClient(url: string, key: string): SupabaseClient {
   };
 
   const client = createClient(url, key, { accessToken: async () => (await getSession())?.access_token ?? null });
-  client.auth = auth as unknown as SupabaseClient["auth"];
+  client.auth = auth as SupabaseClient["auth"];
   // Another tab may have signed in or out, and a sleeping tab's token has run out.
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", loadIfVisible);
   return client;

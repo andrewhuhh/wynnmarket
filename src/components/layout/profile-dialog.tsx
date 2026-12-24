@@ -23,7 +23,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { OLD_ACCOUNT_SOURCE, platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { OLD_ACCOUNT } from "@/lib/old-account-outcome";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
@@ -454,7 +456,7 @@ export function ProfileDialog({
             onSignOut={signOut}
             onConnectOldAccount={() => {
               onOpenChange(false);
-              requestAuthDialog(OLD_ACCOUNT_SOURCE);
+              requestAuthDialog(OLD_ACCOUNT);
             }}
             isSigningOut={isSigningOut}
           />

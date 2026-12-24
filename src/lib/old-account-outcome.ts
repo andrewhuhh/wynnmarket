@@ -14,23 +14,24 @@ interface OldAccountMessage {
   description: string;
 }
 
-const PARAM = "old_account";
+/** Marks an outcome in a page's address, and asks the sign-in dialog to open at connecting an old account. */
+export const OLD_ACCOUNT = "old_account";
 const DETAILS = ["saved", "trades", "player"] as const;
 const PLAYER_NAME = /^\w{1,16}$/;
 
 /** Puts the outcome in the address of the page the person returns to. */
 export function addOldAccountOutcome(returnUrl: URL, result: OldAccountOutcome) {
   const url = new URL(returnUrl);
-  url.searchParams.set(PARAM, result.outcome);
+  url.searchParams.set(OLD_ACCOUNT, result.outcome);
   for (const detail of DETAILS) {
-    if (result[detail] !== undefined) url.searchParams.set(`${PARAM}_${detail}`, String(result[detail]));
+    if (result[detail] !== undefined) url.searchParams.set(`${OLD_ACCOUNT}_${detail}`, String(result[detail]));
   }
   return url;
 }
 
 /** Takes the outcome out of a page's address, and returns what to tell the person. Anyone can make such a link, so none of its text is shown. */
 export function takeOldAccountMessage(url: URL): OldAccountMessage | null {
-  const [outcome, saved, trades, player] = [PARAM, ...DETAILS.map((detail) => `${PARAM}_${detail}`)].map((name) => {
+  const [outcome, saved, trades, player] = [OLD_ACCOUNT, ...DETAILS.map((detail) => `${OLD_ACCOUNT}_${detail}`)].map((name) => {
     const value = url.searchParams.get(name);
     if (value !== null) url.searchParams.delete(name);
     return value ?? "";

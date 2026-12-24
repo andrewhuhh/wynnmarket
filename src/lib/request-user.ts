@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { readSessionToken } from "@/lib/platform-session";
 import { getSupabaseUrl } from "@/lib/supabase-url";
 

@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { isOldSignInProvider, startOldSignIn } from "@/lib/old-sign-in";
-import { getReturnUrl, notFound, OLD_SIGN_IN_CALLBACK_PATH, oldAttemptCookie } from "@/lib/platform-http";
+import { getReturnUrl, NO_STORE, notFound, OLD_SIGN_IN_CALLBACK_PATH, oldAttemptCookie } from "@/lib/platform-http";
 import { getSiteUrl } from "@/lib/site-url";
-
-const NO_STORE = { "Cache-Control": "no-store" };
 
 /** Starts connecting an account from before the platform: first the old sign-in, then the platform's. */
 export async function POST(request: NextRequest) {

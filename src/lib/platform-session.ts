@@ -36,7 +36,8 @@ export interface PlatformSession {
 
 const SESSION_COLUMNS = "id,player_uuid,player_name,refresh_token,checked_at,platform_users(user_id)";
 
-const hash = (cookie: string) => createHash("sha256").update(cookie).digest("hex");
+/** How the database keeps a random value that only the browser may have. */
+export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const signingKey = () => new TextEncoder().encode(requireSetting("SUPABASE_JWT_SECRET"));
 const sessions = () => createSupabaseAdminClient().from("platform_sessions");
 

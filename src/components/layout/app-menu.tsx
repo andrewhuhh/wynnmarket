@@ -55,8 +55,9 @@ import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
   trackEvent,
 } from "@/lib/analytics";
-import { takeOldAccountMessage } from "@/lib/old-account-outcome";
-import { AUTH_DIALOG_REQUEST_EVENT, OLD_ACCOUNT_SOURCE, platformSignInEnabled, signInEnabled } from "@/lib/auth-dialog-events";
+import { OLD_ACCOUNT, takeOldAccountMessage } from "@/lib/old-account-outcome";
+import { AUTH_DIALOG_REQUEST_EVENT, signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
@@ -839,7 +840,7 @@ export function AppMenu({
       trackEvent("auth_dialog_requested", { source });
       trackEvent("auth_dialog_opened", { source });
       closeMenu();
-      dispatchMenu({ authDialogOpen: true, oldAccountChosen: source === OLD_ACCOUNT_SOURCE });
+      dispatchMenu({ authDialogOpen: true, oldAccountChosen: source === OLD_ACCOUNT });
     };
 
     window.addEventListener(AUTH_DIALOG_REQUEST_EVENT, handleAuthDialogRequest);
@@ -884,7 +885,7 @@ export function AppMenu({
   }, [searchParams]);
 
   useEffect(() => {
-    if (!platformSignInEnabled || !searchParams.has("old_account")) return;
+    if (!platformSignInEnabled || !searchParams.has(OLD_ACCOUNT)) return;
 
     const url = new URL(getCleanAuthRedirectUrl());
     const message = takeOldAccountMessage(url);

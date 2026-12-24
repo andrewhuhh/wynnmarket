@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import * as oidc from "openid-client";
 import type { OldAccountOutcome } from "@/lib/old-account-outcome";
+import { hash } from "@/lib/platform-session";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getSupabaseUrl } from "@/lib/supabase-url";
 
@@ -17,7 +18,6 @@ export interface OldSignInAttempt {
 
 const TIMEOUT_MS = 10_000;
 
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const oldSignIns = () => createSupabaseAdminClient().from("platform_old_sign_ins");
 
 function askSupabaseAuth(path: string, options: RequestInit = {}) {
