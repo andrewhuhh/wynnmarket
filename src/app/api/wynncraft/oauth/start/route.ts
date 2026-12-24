@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdminKey } from "@/lib/supabase-admin";
 import {
   buildWynncraftAuthorizeUrl,
@@ -8,30 +7,9 @@ import {
   createOAuthStateCookieValue,
   WYNNCRAFT_OAUTH_STATE_COOKIE,
 } from "@/lib/wynncraft-oauth";
+import { platformSignInEnabled } from "@/lib/auth-dialog-events";
+import { getAuthenticatedUser, getBearerToken } from "@/lib/request-user";
 import { getSiteUrl } from "@/lib/site-url";
-import { getSupabaseUrl } from "@/lib/supabase-url";
-
-function getBearerToken(request: NextRequest): string | null {
-  const authorization = request.headers.get("authorization");
-  const match = authorization?.match(/^Bearer\s+(.+)$/i);
-  return match?.[1] ?? null;
-}
-
-function createSupabaseAuthClient() {
-  const supabaseUrl = getSupabaseUrl();
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase auth client is not configured.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
 
 function getSafeReturnTo(value: unknown) {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
@@ -42,10 +20,12 @@ function getSafeReturnTo(value: unknown) {
 }
 
 export async function POST(request: NextRequest) {
-  const clientId = process.env.WYNNCRAFT_CLIENT_ID;
-  const bearerToken = getBearerToken(request);
+  // With platform sign-in, the player someone signs in as is the one that is linked.
+  if (platformSignInEnabled) return new NextResponse(null, { status: 404 });
 
-  if (!bearerToken) {
+  const clientId = process.env.WYNNCRAFT_CLIENT_ID;
+
+  if (!getBearerToken(request)) {
     return NextResponse.json({ error: "Sign in before linking Wynncraft." }, { status: 401 });
   }
 
@@ -74,13 +54,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = createSupabaseAuthClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser(bearerToken);
+  const user = await getAuthenticatedUser(request);
 
-  if (error || !user) {
+  if (!user) {
     return NextResponse.json({ error: "Invalid Supabase session." }, { status: 401 });
   }
 

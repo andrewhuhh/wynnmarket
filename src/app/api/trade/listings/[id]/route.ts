@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { getAuthenticatedUser, getBearerToken } from "@/lib/request-user";
 import {
   isGearTypeString,
   mapTradeListingRow,
@@ -19,49 +19,12 @@ import {
 } from "@/lib/trade-board";
 import { attachTradeSuggestedPrices } from "@/lib/trade-suggested-price-server";
 import { hydrateTradeListingRows } from "@/lib/trade-board-server";
-import { getSupabaseUrl } from "@/lib/supabase-url";
 
 export const runtime = "nodejs";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RouteContext = { params: Promise<{ id: string }> };
-
-function getBearerToken(request: NextRequest): string | null {
-  const authorization = request.headers.get("authorization");
-  const match = authorization?.match(/^Bearer\s+(.+)$/i);
-  return match?.[1] ?? null;
-}
-
-function createSupabaseAuthClient() {
-  const supabaseUrl = getSupabaseUrl();
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase auth client is not configured.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
-
-async function getAuthenticatedUser(request: NextRequest) {
-  const bearerToken = getBearerToken(request);
-  if (!bearerToken) return null;
-
-  const authSupabase = createSupabaseAuthClient();
-  const {
-    data: { user },
-    error,
-  } = await authSupabase.auth.getUser(bearerToken);
-
-  if (error || !user) return null;
-  return user;
-}
 
 function notFound() {
   return NextResponse.json({ error: "Listing not found." }, { status: 404 });
