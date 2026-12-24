@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -97,7 +97,7 @@ function outcomeOf(response) {
   const url = new URL(response.headers.get("location"));
   assert.equal(url.origin + url.pathname, `${siteUrl}/saved`);
   const { old_account: outcome, ...details } = Object.fromEntries(url.searchParams);
-  return { outcome, ...details };
+  return { outcome, ...Object.fromEntries(Object.entries(details).map(([name, value]) => [name.replace("old_account_", ""), value])) };
 }
 
 /** Someone with a browser and a Minecraft player. */
@@ -518,7 +518,9 @@ test("nobody can read or change someone else's private data at the data address"
       values ('${victim.userId}', 'sell', 'Warp', 5, '${secret}', 'sold', '${victim.player.uuid}', 'Victim');
     insert into survey_responses (campaign_id, survey_type, response) values ('${secret}', 'test', '{}');
     insert into estimate_api_keys (key_hash, label) values ('${"0".repeat(64)}', '${secret}');
-    insert into api_rate_limit_buckets (key, window_start) values ('${secret}', now());`);
+    insert into api_rate_limit_buckets (key, window_start) values ('${secret}', now());
+    insert into platform_old_sign_ins (token_hash, user_id) values ('${secret}', '${victim.userId}');
+    insert into platform_connected_users (old_user_id, user_id) values ('${await oldUser(randomUUID())}', '${victim.userId}');`);
 
   // What each private table holds of the victim's, how to point at it, and a change to try.
   const refreshToken = stack.psql(`select refresh_token from platform_sessions where player_uuid = '${victim.player.uuid}'`);
@@ -533,10 +535,12 @@ test("nobody can read or change someone else's private data at the data address"
     platform_users: [own, { user_id: attacker.userId }, { player_uuid: randomUUID(), user_id: attacker.userId }],
     platform_sessions: [`player_uuid=eq.${victim.player.uuid}`, { player_uuid: attacker.player.uuid },
       { cookie_hash: "planted", player_uuid: victim.player.uuid, player_name: "Victim", refresh_token: "planted", checked_at: new Date().toISOString() }],
+    platform_old_sign_ins: [own, { user_id: attacker.userId }, { token_hash: "planted", user_id: victim.userId }],
+    platform_connected_users: [own, { user_id: attacker.userId }, { old_user_id: victim.userId, user_id: attacker.userId }],
   };
   const everything = () => Object.keys(tables).map((table) => stack.psql(`select t::text from ${table} t order by 1`)).join("\n");
   const before = everything();
-  assert.equal(before.split(secret).length - 1, 6, "the made-up private data is missing");
+  assert.equal(before.split(secret).length - 1, 7, "the made-up private data is missing");
 
   const bad = badTokens(victim, attacker);
   const attackers = { ...bad, "the attacker's own": attacker.token, "none": undefined };
@@ -571,8 +575,13 @@ test("nobody can read or change someone else's private data at the data address"
       const { body } = await call("GET", `/rest/v1/${relation}?select=*`, { token });
       assert.ok(!JSON.stringify(body).includes(secret), `${relation} shows private data`);
     }
-    const { status } = await call("POST", "/rest/v1/rpc/sign_in_platform_player", { token, body: { player: victim.player.uuid, player_name: "Victim" } });
-    assert.ok(status === 401 || status === 403 || status === 404, `sign_in_platform_player answered ${status}`);
+    for (const [name, body] of Object.entries({
+      sign_in_platform_player: { player: victim.player.uuid, player_name: "Victim" },
+      connect_old_user: { sign_in_hash: secret, player: attacker.player.uuid },
+    })) {
+      const { status } = await call("POST", `/rest/v1/rpc/${name}`, { token, body });
+      assert.ok(status === 401 || status === 403 || status === 404, `${name} answered ${status}`);
+    }
   }
 
   // The same attempts work for the owner, so the refusals above mean something.
@@ -986,13 +995,18 @@ test("from outside, the old sign-in service does nothing but bring people back f
     ["POST", "/auth/v1/token?grant_type=refresh_token", { refresh_token: "made-up" }],
     ["POST", "/auth/v1/logout"],
     ["GET", "/auth/v1/settings"],
-    ["GET", "/auth/v1/callback/../user"],
-    ["GET", "/auth/v1/%75ser"],
-    ["GET", "/auth/v1//user"],
   ]) {
     const { status } = await call(method, path, { token, body, headers: fromOutside });
     assert.equal(status, 404, `${method} ${path}: ${status}`);
   }
+  // Sent as they are: fetch would tidy these up first.
+  for (const path of ["/auth/v1/callback/../user", "/auth/v1/user/../callback", "/auth/v1/%75ser", "/auth/v1//user", "/auth/v1/callback%2f..%2fuser", "/auth/v1/callback;/user", "//auth/v1/user", "/AUTH/v1/user"]) {
+    const body = await new Promise((resolve, reject) => httpRequest(siteUrl, { path, headers: { authorization: `Bearer ${token}`, ...fromOutside } },
+      async (response) => resolve((await response.toArray()).join(""))).on("error", reject).end());
+    assert.ok(!body.includes(old.id) && !body.includes(old.login.email), `${path} answered about the old account`);
+  }
+  const back = await fetch(`${siteUrl}/auth/v1/callback`, { redirect: "manual", headers: fromOutside });
+  assert.notEqual(back.status, 404);
 });
 
 test("removing access just after a check still ends everything within 5 minutes", { skip: !process.env.SLOW }, async () => {

@@ -78,7 +78,11 @@ SUPABASE_JWT_SECRET=
 ```
 
 On the platform, register `/api/platform/callback` as the return address and `/api/platform/logout` as the logout address.
-Before the platform sign-in migration, run [`auth-grants.sql`](tests/stack/auth-grants.sql) as the database's `postgres` user.
+Before the platform sign-in migrations, run [`auth-grants.sql`](tests/stack/auth-grants.sql) as the database's `postgres` user.
+
+Accounts from before the platform can then only be connected to a player. For that, keep Supabase Auth running with its Google
+and Discord apps, set `GOTRUE_DISABLE_SIGNUP=true` for it, and set `PGRST_DB_PRE_REQUEST=public.require_platform_sign_in` for
+PostgREST. Without the second one, the database API still accepts tokens from the old sign-in.
 
 ### 3. Run Development Server
 

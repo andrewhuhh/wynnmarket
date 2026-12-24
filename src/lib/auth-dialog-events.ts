@@ -6,6 +6,9 @@ export const signInEnabled = process.env.NEXT_PUBLIC_SIGN_IN_ENABLED !== "false"
 export const platformSignInEnabled =
   signInEnabled && process.env.NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED === "true";
 
+/** Opens the dialog at connecting an old account instead of at signing in. */
+export const OLD_ACCOUNT_SOURCE = "old_account";
+
 export function requestAuthDialog(source = "unknown") {
   if (!signInEnabled || typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(AUTH_DIALOG_REQUEST_EVENT, { detail: { source } }));

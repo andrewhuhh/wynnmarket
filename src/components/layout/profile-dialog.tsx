@@ -23,7 +23,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { OLD_ACCOUNT_SOURCE, platformSignInEnabled, requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
@@ -452,6 +452,10 @@ export function ProfileDialog({
             session={session}
             accountAvatarUrl={accountAvatarUrl}
             onSignOut={signOut}
+            onConnectOldAccount={() => {
+              onOpenChange(false);
+              requestAuthDialog(OLD_ACCOUNT_SOURCE);
+            }}
             isSigningOut={isSigningOut}
           />
         </div>
@@ -648,6 +652,7 @@ interface AccountSectionProps {
   session: Session | null;
   accountAvatarUrl: string | null;
   onSignOut: () => void;
+  onConnectOldAccount: () => void;
   isSigningOut: boolean;
 }
 
@@ -656,6 +661,7 @@ function AccountSection({
   session,
   accountAvatarUrl,
   onSignOut,
+  onConnectOldAccount,
   isSigningOut,
 }: AccountSectionProps) {
   return (
@@ -686,6 +692,15 @@ function AccountSection({
             <p className="truncate text-sm font-medium">{getDisplayName(session)}</p>
             {session.user.email ? (
               <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
+            ) : null}
+            {platformSignInEnabled ? (
+              <button
+                type="button"
+                onClick={onConnectOldAccount}
+                className="text-left text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                I had an account before
+              </button>
             ) : null}
           </div>
         </div>

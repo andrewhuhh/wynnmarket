@@ -44,6 +44,7 @@ import { useMounted } from "@/lib/use-mounted";
 import {
   getAuthRedirectState,
   getCleanAuthRedirectUrl,
+  getOldSignInUrl,
   getPlatformSignInUrl,
   replaceAuthRedirectHistory,
 } from "@/lib/auth-url";
@@ -54,7 +55,8 @@ import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
   trackEvent,
 } from "@/lib/analytics";
-import { AUTH_DIALOG_REQUEST_EVENT, platformSignInEnabled, signInEnabled } from "@/lib/auth-dialog-events";
+import { takeOldAccountMessage } from "@/lib/old-account-outcome";
+import { AUTH_DIALOG_REQUEST_EVENT, OLD_ACCOUNT_SOURCE, platformSignInEnabled, signInEnabled } from "@/lib/auth-dialog-events";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
@@ -67,6 +69,8 @@ type AuthToastEvent = "SIGNED_IN" | "SIGNED_OUT";
 interface AppMenuState {
   menuOpen: boolean;
   authDialogOpen: boolean;
+  /** Whether the platform's sign-in dialog is at connecting an old account. */
+  oldAccountChosen: boolean;
   profileDialogOpen: boolean;
   authPending: AuthPendingAction;
   glossaryOpen: boolean;
@@ -80,6 +84,7 @@ type AppMenuAction = Partial<AppMenuState>;
 const initialAppMenuState: AppMenuState = {
   menuOpen: false,
   authDialogOpen: false,
+  oldAccountChosen: false,
   profileDialogOpen: false,
   authPending: null,
   glossaryOpen: false,
@@ -302,13 +307,78 @@ function AuthMenuSection({
   );
 }
 
+function AuthProviderButtons({
+  authPending,
+  onProviderSelect,
+}: {
+  authPending: AuthPendingAction;
+  onProviderSelect: (provider: AuthProvider) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-10 w-full justify-start gap-3"
+        onClick={() => onProviderSelect("google")}
+        disabled={authPending !== null}
+      >
+        <span className="flex size-5 shrink-0 items-center justify-center">
+          <AuthProviderIcon provider="google" />
+        </span>
+        <span>{authPending === "google" ? "Opening..." : "Continue with Google"}</span>
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-10 w-full justify-start gap-3"
+        onClick={() => onProviderSelect("discord")}
+        disabled={authPending !== null}
+      >
+        <span className="flex size-5 shrink-0 items-center justify-center">
+          <AuthProviderIcon provider="discord" />
+        </span>
+        <span>{authPending === "discord" ? "Opening..." : "Continue with Discord"}</span>
+      </Button>
+    </div>
+  );
+}
+
 function PlatformSignInDialog({
   open,
+  authPending,
+  oldAccountChosen,
   onOpenChange,
+  onOldAccountChosenChange,
+  onOldProviderSelect,
 }: {
   open: boolean;
+  authPending: AuthPendingAction;
+  oldAccountChosen: boolean;
   onOpenChange: (open: boolean) => void;
+  onOldAccountChosenChange: (oldAccountChosen: boolean) => void;
+  onOldProviderSelect: (provider: AuthProvider) => void;
 }) {
+  if (oldAccountChosen) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Connect your old account</DialogTitle>
+            <DialogDescription>
+              Sign in the way you used to, then with your Minecraft player. Your saved items and trades move to that
+              player. You can only do this once.
+            </DialogDescription>
+          </DialogHeader>
+          <AuthProviderButtons authPending={authPending} onProviderSelect={onOldProviderSelect} />
+          <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(false)}>
+            Back
+          </Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
@@ -330,6 +400,9 @@ function PlatformSignInDialog({
         >
           <AuthAvatar className="size-5 shrink-0" />
           Continue with Minecraft
+        </Button>
+        <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(true)}>
+          I had an account before
         </Button>
       </DialogContent>
     </Dialog>
@@ -356,32 +429,7 @@ function AuthDialog({
             Use Google or Discord to save items to your account.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full justify-start gap-3"
-            onClick={() => onProviderSelect("google")}
-            disabled={authPending !== null}
-          >
-            <span className="flex size-5 shrink-0 items-center justify-center">
-              <AuthProviderIcon provider="google" />
-            </span>
-            <span>{authPending === "google" ? "Opening..." : "Continue with Google"}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full justify-start gap-3"
-            onClick={() => onProviderSelect("discord")}
-            disabled={authPending !== null}
-          >
-            <span className="flex size-5 shrink-0 items-center justify-center">
-              <AuthProviderIcon provider="discord" />
-            </span>
-            <span>{authPending === "discord" ? "Opening..." : "Continue with Discord"}</span>
-          </Button>
-        </div>
+        <AuthProviderButtons authPending={authPending} onProviderSelect={onProviderSelect} />
       </DialogContent>
     </Dialog>
   );
@@ -658,6 +706,7 @@ export function AppMenu({
   const {
     menuOpen,
     authDialogOpen,
+    oldAccountChosen,
     profileDialogOpen,
     authPending,
     glossaryOpen,
@@ -706,7 +755,7 @@ export function AppMenu({
   const openAuthDialog = useCallback(() => {
     trackEvent("auth_dialog_opened", { source: "account_menu" });
     closeMenu();
-    dispatchMenu({ authDialogOpen: true });
+    dispatchMenu({ authDialogOpen: true, oldAccountChosen: false });
   }, [closeMenu]);
 
   const signIn = async (provider: AuthProvider) => {
@@ -737,6 +786,17 @@ export function AppMenu({
     }
 
     trackEvent("auth_oauth_started", { provider });
+  };
+
+  const signInToOldAccount = async (provider: AuthProvider) => {
+    trackEvent("auth_provider_clicked", { provider: `old_${provider}` });
+    dispatchMenu({ authPending: provider });
+    try {
+      window.location.assign(await getOldSignInUrl(provider));
+    } catch (error) {
+      toast.error("Could not start that sign-in", { description: (error as Error).message });
+      dispatchMenu({ authPending: null });
+    }
   };
 
   const openProfile = () => {
@@ -779,7 +839,7 @@ export function AppMenu({
       trackEvent("auth_dialog_requested", { source });
       trackEvent("auth_dialog_opened", { source });
       closeMenu();
-      dispatchMenu({ authDialogOpen: true });
+      dispatchMenu({ authDialogOpen: true, oldAccountChosen: source === OLD_ACCOUNT_SOURCE });
     };
 
     window.addEventListener(AUTH_DIALOG_REQUEST_EVENT, handleAuthDialogRequest);
@@ -821,6 +881,17 @@ export function AppMenu({
     const url = new URL(window.location.href);
     url.searchParams.delete("sign_in");
     window.history.replaceState(null, "", url.toString());
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!platformSignInEnabled || !searchParams.has("old_account")) return;
+
+    const url = new URL(getCleanAuthRedirectUrl());
+    const message = takeOldAccountMessage(url);
+    window.history.replaceState(null, "", url.toString());
+    if (!message) return;
+    const { type, title, description } = message;
+    toast[type](title, { id: "old-account", description, duration: 15_000 });
   }, [searchParams]);
 
   const openGlossary = () => {
@@ -955,7 +1026,14 @@ export function AppMenu({
         </Drawer>
       )}
       {platformSignInEnabled ? (
-        <PlatformSignInDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} />
+        <PlatformSignInDialog
+          open={authDialogOpen}
+          authPending={authPending}
+          oldAccountChosen={oldAccountChosen}
+          onOpenChange={setAuthDialogOpen}
+          onOldAccountChosenChange={(oldAccountChosen) => dispatchMenu({ oldAccountChosen })}
+          onOldProviderSelect={signInToOldAccount}
+        />
       ) : (
         <AuthDialog
           open={authDialogOpen}

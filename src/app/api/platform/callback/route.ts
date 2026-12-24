@@ -1,10 +1,9 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { platformSignInEnabled } from "@/lib/auth-dialog-events";
-import type { OldAccountOutcome } from "@/lib/old-account-outcome";
+import { addOldAccountOutcome, type OldAccountOutcome } from "@/lib/old-account-outcome";
 import { connectOldAccount } from "@/lib/old-sign-in";
 import { finishSignIn, wasCancelled, type SignInAttempt } from "@/lib/platform";
 import {
-  addOldAccountOutcome,
   attemptCookie,
   getReturnUrl,
   notFound,

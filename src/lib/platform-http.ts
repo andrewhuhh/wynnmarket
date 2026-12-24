@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { OldAccountOutcome } from "@/lib/old-account-outcome";
 import { SESSION_LASTS_SECONDS } from "@/lib/platform-session";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -48,13 +47,6 @@ export function getReturnUrl(request: NextRequest, returnTo: string | null | und
   if (!returnTo?.startsWith("/") || returnTo.length > MAX_RETURN_TO_LENGTH) return siteUrl;
   const url = URL.canParse(returnTo, siteUrl) ? new URL(returnTo, siteUrl) : siteUrl;
   return url.origin === siteUrl.origin ? url : siteUrl;
-}
-
-/** Tells the page what came of connecting an old account. */
-export function addOldAccountOutcome(returnUrl: URL, { outcome, ...details }: OldAccountOutcome) {
-  const url = new URL(returnUrl);
-  for (const [name, value] of Object.entries({ old_account: outcome, ...details })) url.searchParams.set(name, String(value));
-  return url;
 }
 
 export function redirectAfterFailure(returnUrl: URL) {
