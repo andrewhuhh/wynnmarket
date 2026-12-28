@@ -78,3 +78,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/listing_schema.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260923080000_support_v2_listing_identity.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/v2_listing_identity.sql
+      - name: Verify finding old accounts
+        env:
+          PGDATABASE: old_accounts
+        run: |
+          createdb old_accounts
+          for file in supabase/tests/fixtures/auth_schema.sql tests/stack/auth-grants.sql tests/stack/base-schema.sql \
+            supabase/migrations/*.sql supabase/tests/find_old_accounts.sql; do
+            psql -q -v ON_ERROR_STOP=1 -f "$file"
+          done

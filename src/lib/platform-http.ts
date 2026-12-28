@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { addOldAccountOutcome, type OldAccountOutcome } from "@/lib/old-account-outcome";
+import type { SignInAttempt } from "@/lib/platform";
 import { SESSION_LASTS_SECONDS } from "@/lib/platform-session";
 import { getSiteUrl } from "@/lib/site-url";
 
 const MAX_RETURN_TO_LENGTH = 1000;
 
 export const PLATFORM_CALLBACK_PATH = "/api/platform/callback";
-export const OLD_SIGN_IN_CALLBACK_PATH = "/api/platform/old-sign-in/callback";
 
 export const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -31,13 +32,10 @@ export const sessionCookie = (request: NextRequest) => cookieFor(request, "wm_se
 /** Remembers a sign-in while the browser is at the platform. */
 export const attemptCookie = (request: NextRequest) => cookieFor(request, "wm_sign_in", 60 * 60);
 
-/** The same while the browser is at Google or Discord, for an old account. */
-export const oldAttemptCookie = (request: NextRequest) => cookieFor(request, "wm_old_sign_in", 15 * 60);
-
-/** What one of the two cookies above remembers. Only this browser could have changed it. */
-export function readAttempt<Attempt>(value: string | undefined): Attempt | null {
+/** What the cookie above remembers. Only this browser could have changed it. */
+export function readAttempt(value: string | undefined): SignInAttempt | null {
   try {
-    return value ? (JSON.parse(value) as Attempt) : null;
+    return value ? (JSON.parse(value) as SignInAttempt) : null;
   } catch {
     return null;
   }
@@ -50,6 +48,9 @@ export function getReturnUrl(request: NextRequest, returnTo: string | null | und
   const url = URL.canParse(returnTo, siteUrl) ? new URL(returnTo, siteUrl) : siteUrl;
   return url.origin === siteUrl.origin ? url : siteUrl;
 }
+
+export const redirectWithOutcome = (returnUrl: URL, outcome: OldAccountOutcome) =>
+  NextResponse.redirect(addOldAccountOutcome(returnUrl, outcome));
 
 export function redirectAfterFailure(returnUrl: URL) {
   const url = new URL(returnUrl);

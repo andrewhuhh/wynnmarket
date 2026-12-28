@@ -68,8 +68,10 @@ WYNNCRAFT_OAUTH_APPLICATION_TYPE=private
 # Production also requires SUPABASE_SECRET_KEY (preferred) or SUPABASE_SERVICE_ROLE_KEY
 # to sign OAuth state and persist verified Wynncraft connections.
 
-# Sign-in through the shared platform, instead of Google, Discord and Wynncraft linking. Off unless this is true
+# Sign-in through the shared platform. Nobody can sign in unless this is true
 NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED=
+# What to ask the platform for, to find accounts from before it: nothing, "discord" or "discord google"
+NEXT_PUBLIC_PLATFORM_OLD_ACCOUNT_SCOPES=
 PLATFORM_URL=
 PLATFORM_CLIENT_ID=
 PLATFORM_CLIENT_SECRET=
@@ -79,10 +81,15 @@ SUPABASE_JWT_SECRET=
 
 On the platform, register `/api/platform/callback` on the site as the redirect URL and `/api/platform/logout` as the logout URL.
 Before the platform sign-in migrations, run [`auth-grants.sql`](tests/stack/auth-grants.sql) as the database's `postgres` user.
+Run it again after it changes.
 
-Accounts from before the platform can then only be connected to a player. For that, keep Supabase Auth running with its Google
-and Discord apps, set `GOTRUE_DISABLE_SIGNUP=true` for it, and set `PGRST_DB_PRE_REQUEST=public.require_platform_sign_in` for
-PostgREST. Without the second one, the database API still accepts tokens from the old sign-in.
+Accounts from before the platform signed in with Discord or Google. `NEXT_PUBLIC_PLATFORM_OLD_ACCOUNT_SCOPES` asks for the
+player's Discord ID, or their Discord and Google IDs, and moves the saved items and trades of an old account with the same ID
+to the player, once. An ID without an old account isn't saved. The platform has to allow the app to ask for them first; until
+then, people sign in without it. Keep the `auth` tables: they say which old account belongs to which ID.
+
+Set `PGRST_DB_PRE_REQUEST=public.require_platform_sign_in` for PostgREST. Without it, the database API still accepts tokens
+from Supabase Auth.
 
 ### 3. Run Development Server
 
@@ -159,10 +166,10 @@ docker build --target jobs -t wynnmarket-jobs .
 ```
 
 `NEXT_PUBLIC_*` values are fixed when the image is built. Add
-`NEXT_PUBLIC_SIGN_IN_ENABLED=false` to hide every sign-in button, or `NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED=true` to sign
-in through the platform. Everything else is read at runtime. Set `SUPABASE_URL` to an
-internal address if the server should not reach the database API through the public one. Run the site behind Cloudflare
-and nothing else: rate limits trust its `CF-Connecting-IP` header.
+`NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED=true` to let people sign in, `NEXT_PUBLIC_PLATFORM_OLD_ACCOUNT_SCOPES` to find their
+old accounts, or `NEXT_PUBLIC_SIGN_IN_ENABLED=false` to hide every sign-in button. Everything else is read at runtime. Set
+`SUPABASE_URL` to an internal address if the server should not reach the database API through the public one. Run the site
+behind Cloudflare and nothing else: rate limits trust its `CF-Connecting-IP` header.
 
 The `jobs` image needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `WYNNVENTORY_API_KEY`. It does the work of the cron
 jobs in a hosted Supabase project, so don't run both.

@@ -1,13 +1,13 @@
 import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT, type JWTPayload } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkLogoutNotice, finishSignIn, renewSignIn } from "./platform";
+import { checkLogoutNotice, finishSignIn, mayNotAsk, renewSignIn, wasCancelled } from "./platform";
 
 const PLATFORM = "https://platform.example";
 const APP = "wynnmarket";
 const APP_SECRET = "made-up-secret-made-up-secret-made-up";
 const PLAYER = "0f5c2a4e-3b1d-4c8a-9e7f-2d6b1a8c4e30";
 const LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
-const ATTEMPT = { state: "made-up-state", nonce: "made-up-nonce", verifier: "v".repeat(43), returnTo: "/" };
+const ATTEMPT = { state: "made-up-state", nonce: "made-up-nonce", verifier: "v".repeat(43), returnTo: "/", asksForOldLogins: false, findOldAccount: false };
 const CALLBACK = new URL(`https://wynnmarket.example/api/platform/callback?code=made-up&state=${ATTEMPT.state}&iss=${encodeURIComponent(PLATFORM)}`);
 
 let platformKeys: Awaited<ReturnType<typeof generateKeyPair>>;
@@ -43,6 +43,34 @@ beforeAll(async () => {
   });
 });
 
+describe("startSignIn", () => {
+  const REDIRECT = { redirectUri: "https://wynnmarket.example/api/platform/callback", returnTo: "/" };
+  /** What the platform is asked, with this setting for finding old accounts. */
+  async function askedWith(setting: string | undefined, options = {}) {
+    vi.stubEnv("NEXT_PUBLIC_PLATFORM_OLD_ACCOUNT_SCOPES", setting);
+    vi.resetModules();
+    const { startSignIn } = await import("./platform");
+    const { url, attempt } = await startSignIn({ ...REDIRECT, ...options });
+    return { scope: url.searchParams.get("scope"), prompt: url.searchParams.get("prompt"), asks: attempt.asksForOldLogins, finds: attempt.findOldAccount };
+  }
+
+  it.each([
+    [undefined, "openid profile"],
+    ["", "openid profile"],
+    ["google", "openid profile"],
+    ["discord wynncraft.stats", "openid profile"],
+    ["discord", "openid profile discord"],
+    ["discord google", "openid profile discord google"],
+  ])("asks for old logins only as set: %o", async (setting, scope) => {
+    expect(await askedWith(setting)).toEqual({ scope, prompt: null, asks: scope !== "openid profile", finds: false });
+  });
+
+  it("asks again when someone looks for their old account, and leaves the logins out when told to", async () => {
+    expect(await askedWith("discord", { findOldAccount: true })).toEqual({ scope: "openid profile discord", prompt: "consent", asks: true, finds: true });
+    expect(await askedWith("discord", { choosePlayer: true, withoutOldLogins: true })).toEqual({ scope: "openid profile", prompt: "select_account", asks: false, finds: false });
+  });
+});
+
 describe("finishSignIn", () => {
   const goodClaims = () => ({ iss: PLATFORM, aud: APP, sub: PLAYER, nonce: ATTEMPT.nonce, iat: now(), exp: now() + 300 });
 
@@ -56,7 +84,29 @@ describe("finishSignIn", () => {
     expect(await finishSignIn(CALLBACK, ATTEMPT)).toMatchObject({
       player: { uuid: PLAYER, name: "MossyLantern" },
       refreshToken: "made-up-refresh",
+      oldLogins: {},
     });
+  });
+
+  it("returns the IDs the person shares, and nothing else about those logins", async () => {
+    const idToken = await sign(goodClaims());
+    answers.token = () => tokens(idToken);
+    answers.userinfo = { ...answers.userinfo, discord_id: "123", discord_username: "mossy" };
+    expect((await finishSignIn(CALLBACK, ATTEMPT)).oldLogins).toEqual({ discord: "123" });
+    answers.userinfo = { ...answers.userinfo, discord_id: { not: "text" }, google_id: "456" };
+    expect((await finishSignIn(CALLBACK, ATTEMPT)).oldLogins).toEqual({ google: "456" });
+  });
+
+  it("tells a person who stopped from an app that may not ask", async () => {
+    const answerWith = (code: string) => {
+      const callback = new URL(CALLBACK);
+      callback.searchParams.delete("code");
+      callback.searchParams.set("error", code);
+      return finishSignIn(callback, ATTEMPT).catch((error) => [wasCancelled(error), mayNotAsk(error)]);
+    };
+    expect(await answerWith("access_denied")).toEqual([true, false]);
+    expect(await answerWith("invalid_scope")).toEqual([false, true]);
+    expect(await answerWith("server_error")).toEqual([false, false]);
   });
 
   it.each<[string, () => string | Promise<string>]>([

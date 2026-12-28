@@ -11,12 +11,7 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 function createBrowserClient(url: string, key: string) {
   if (platformSignInEnabled) return createPlatformClient(url, key);
-  return createClient(url, key, {
-    auth: {
-      flowType: "pkce",
-      detectSessionInUrl: true,
-    },
-  });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 
 export const supabaseBrowser = isSupabaseConfigured

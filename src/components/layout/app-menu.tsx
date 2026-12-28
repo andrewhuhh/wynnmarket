@@ -41,13 +41,7 @@ import {
 } from "@/components/layout/app-navigation";
 import { ToolsList, TOOLS_TOTAL } from "@/components/layout/tools-list";
 import { useMounted } from "@/lib/use-mounted";
-import {
-  getAuthRedirectState,
-  getCleanAuthRedirectUrl,
-  getOldSignInUrl,
-  getPlatformSignInUrl,
-  replaceAuthRedirectHistory,
-} from "@/lib/auth-url";
+import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { GlossaryDialog } from "@/components/layout/glossary-dialog";
 import { FeedbackDialog } from "@/components/layout/feedback-dialog";
 import { ChangelogDialog } from "@/components/layout/changelog-dialog";
@@ -55,23 +49,20 @@ import { ProfileDialog } from "@/components/layout/profile-dialog";
 import {
   trackEvent,
 } from "@/lib/analytics";
-import { OLD_ACCOUNT, takeOldAccountMessage } from "@/lib/old-account-outcome";
+import { canFindGoogle, GOOGLE_NOT_YET, OLD_ACCOUNT, takeOldAccountMessage } from "@/lib/old-account-outcome";
 import { AUTH_DIALOG_REQUEST_EVENT, signInEnabled } from "@/lib/auth-dialog-events";
-import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { OLD_LOGINS, platformSignInEnabled } from "@/lib/platform-sign-in";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
 } from "@/lib/wynncraft-connection-client";
 
-type AuthProvider = "google" | "discord";
-type AuthPendingAction = AuthProvider | "sign-out" | null;
+type AuthPendingAction = "sign-out" | null;
 type AuthToastEvent = "SIGNED_IN" | "SIGNED_OUT";
 
 interface AppMenuState {
   menuOpen: boolean;
   authDialogOpen: boolean;
-  /** Whether the platform's sign-in dialog is at connecting an old account. */
-  oldAccountChosen: boolean;
   profileDialogOpen: boolean;
   authPending: AuthPendingAction;
   glossaryOpen: boolean;
@@ -85,7 +76,6 @@ type AppMenuAction = Partial<AppMenuState>;
 const initialAppMenuState: AppMenuState = {
   menuOpen: false,
   authDialogOpen: false,
-  oldAccountChosen: false,
   profileDialogOpen: false,
   authPending: null,
   glossaryOpen: false,
@@ -205,24 +195,6 @@ function AuthAvatar({
   );
 }
 
-function AuthProviderIcon({ provider }: { provider: AuthProvider }) {
-  if (provider === "google") {
-    return (
-      // react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- Static auth provider icons are tiny SVG assets.
-      <img src="/auth/google.svg" alt="" className="size-4" aria-hidden="true" />
-    );
-  }
-
-  if (provider === "discord") {
-    return (
-      // react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- Static auth provider icons are tiny SVG assets.
-      <img src="/auth/discord.svg" alt="" className="h-4 w-5" aria-hidden="true" />
-    );
-  }
-
-  return null;
-}
-
 function AuthMenuSection({
   session,
   authPending,
@@ -308,87 +280,26 @@ function AuthMenuSection({
   );
 }
 
-function AuthProviderButtons({
-  authPending,
-  onProviderSelect,
-}: {
-  authPending: AuthPendingAction;
-  onProviderSelect: (provider: AuthProvider) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10 w-full justify-start gap-3"
-        onClick={() => onProviderSelect("google")}
-        disabled={authPending !== null}
-      >
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <AuthProviderIcon provider="google" />
-        </span>
-        <span>{authPending === "google" ? "Opening..." : "Continue with Google"}</span>
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10 w-full justify-start gap-3"
-        onClick={() => onProviderSelect("discord")}
-        disabled={authPending !== null}
-      >
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <AuthProviderIcon provider="discord" />
-        </span>
-        <span>{authPending === "discord" ? "Opening..." : "Continue with Discord"}</span>
-      </Button>
-    </div>
-  );
-}
-
-function PlatformSignInDialog({
-  open,
-  authPending,
-  oldAccountChosen,
-  onOpenChange,
-  onOldAccountChosenChange,
-  onOldProviderSelect,
-}: {
-  open: boolean;
-  authPending: AuthPendingAction;
-  oldAccountChosen: boolean;
-  onOpenChange: (open: boolean) => void;
-  onOldAccountChosenChange: (oldAccountChosen: boolean) => void;
-  onOldProviderSelect: (provider: AuthProvider) => void;
-}) {
-  if (oldAccountChosen) {
-    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Connect your old account</DialogTitle>
-            <DialogDescription>
-              Sign in the way you used to, then with your Minecraft player. Your saved items and trades move to that
-              player. You can only do this once.
-            </DialogDescription>
-          </DialogHeader>
-          <AuthProviderButtons authPending={authPending} onProviderSelect={onOldProviderSelect} />
-          <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(false)}>
-            Back
-          </Button>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
+function SignInDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Sign in/up</DialogTitle>
           <DialogDescription>
-            Use your Minecraft player. If you linked it here before, your saved items and trades come back.
+            Use your Minecraft player. If you linked it here before, your saved items and trades come back by themselves.
           </DialogDescription>
         </DialogHeader>
+        {OLD_LOGINS.length > 0 ? (
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-pretty">Never linked your player here?</p>
+            <p className="text-xs text-muted-foreground text-pretty">
+              {canFindGoogle
+                ? "If you signed in with Discord or Google before, tick the box for them on the sign-in page. That finds your old account."
+                : `If you signed in with Discord before, tick the box for it on the sign-in page. That finds your old account. ${GOOGLE_NOT_YET}`}
+            </p>
+          </div>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -402,35 +313,6 @@ function PlatformSignInDialog({
           <AuthAvatar className="size-5 shrink-0" />
           Continue with Minecraft
         </Button>
-        <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(true)}>
-          I had an account before
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AuthDialog({
-  open,
-  authPending,
-  onOpenChange,
-  onProviderSelect,
-}: {
-  open: boolean;
-  authPending: AuthPendingAction;
-  onOpenChange: (open: boolean) => void;
-  onProviderSelect: (provider: AuthProvider) => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Sign in/up</DialogTitle>
-          <DialogDescription>
-            Use Google or Discord to save items to your account.
-          </DialogDescription>
-        </DialogHeader>
-        <AuthProviderButtons authPending={authPending} onProviderSelect={onProviderSelect} />
       </DialogContent>
     </Dialog>
   );
@@ -573,56 +455,13 @@ function useAuthSessionSync(
     const authClient = supabaseBrowser;
     let active = true;
 
-    const completeLegacyImplicitRedirect = async () => {
-      const redirectState = getAuthRedirectState();
-      if (platformSignInEnabled || !redirectState.hasOAuthHashParams) {
-        return;
-      }
-
-      const hashParams = new URLSearchParams(window.location.hash.slice(1));
-      const accessToken = hashParams.get("access_token");
-      const refreshToken = hashParams.get("refresh_token");
-
-      if (!accessToken || !refreshToken) {
-        return;
-      }
-
-      const { error } = await authClient.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
-
-      if (error) {
-        console.error("Failed to complete OAuth hash redirect:", error);
-      }
-    };
-
-    const scrubCompletedAuthRedirect = (hasSession: boolean) => {
-      const redirectState = getAuthRedirectState();
-
-      if (!redirectState.hasOAuthParams) {
-        return;
-      }
-
-      replaceAuthRedirectHistory(undefined, {
-        includeCode: hasSession || !redirectState.hasAuthCode,
-      });
-    };
-
     void (async () => {
-      try {
-        await completeLegacyImplicitRedirect();
-      } catch (error) {
-        console.error("Failed to process OAuth redirect:", error);
-      }
-
       try {
         const { data } = await authClient.auth.getSession();
 
         if (active) {
           dispatchMenu({ session: data.session });
           previousUserIdRef.current = data.session?.user.id ?? null;
-          scrubCompletedAuthRedirect(Boolean(data.session));
 
           if (
             data.session?.user.id &&
@@ -653,8 +492,6 @@ function useAuthSessionSync(
       previousUserIdRef.current = nextUserId;
 
       if (event === "SIGNED_IN") {
-        scrubCompletedAuthRedirect(Boolean(nextSession));
-
         const hasPendingSignIn =
           typeof window !== "undefined" &&
           window.sessionStorage.getItem(AUTH_SIGN_IN_PENDING_KEY) !== null;
@@ -707,7 +544,6 @@ export function AppMenu({
   const {
     menuOpen,
     authDialogOpen,
-    oldAccountChosen,
     profileDialogOpen,
     authPending,
     glossaryOpen,
@@ -756,49 +592,8 @@ export function AppMenu({
   const openAuthDialog = useCallback(() => {
     trackEvent("auth_dialog_opened", { source: "account_menu" });
     closeMenu();
-    dispatchMenu({ authDialogOpen: true, oldAccountChosen: false });
+    dispatchMenu({ authDialogOpen: true });
   }, [closeMenu]);
-
-  const signIn = async (provider: AuthProvider) => {
-    if (!supabaseBrowser) return;
-
-    trackEvent("auth_provider_clicked", { provider });
-    dispatchMenu({ authPending: provider });
-    window.sessionStorage.setItem(AUTH_SIGN_IN_PENDING_KEY, provider);
-    const { error } = await supabaseBrowser.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: getCleanAuthRedirectUrl(),
-      },
-    });
-
-    if (error) {
-      trackEvent("auth_oauth_failed", {
-        provider,
-        error_type: error.name || "oauth_start_error",
-      });
-      console.error(`Failed to sign in with ${provider}:`, error);
-      toast.error("Sign in failed", {
-        description: error.message,
-      });
-      window.sessionStorage.removeItem(AUTH_SIGN_IN_PENDING_KEY);
-      dispatchMenu({ authPending: null });
-      return;
-    }
-
-    trackEvent("auth_oauth_started", { provider });
-  };
-
-  const signInToOldAccount = async (provider: AuthProvider) => {
-    trackEvent("auth_provider_clicked", { provider: `old_${provider}` });
-    dispatchMenu({ authPending: provider });
-    try {
-      window.location.assign(await getOldSignInUrl(provider));
-    } catch (error) {
-      toast.error("Could not start that sign-in", { description: (error as Error).message });
-      dispatchMenu({ authPending: null });
-    }
-  };
 
   const openProfile = () => {
     closeMenu();
@@ -840,7 +635,7 @@ export function AppMenu({
       trackEvent("auth_dialog_requested", { source });
       trackEvent("auth_dialog_opened", { source });
       closeMenu();
-      dispatchMenu({ authDialogOpen: true, oldAccountChosen: source === OLD_ACCOUNT });
+      dispatchMenu({ authDialogOpen: true });
     };
 
     window.addEventListener(AUTH_DIALOG_REQUEST_EVENT, handleAuthDialogRequest);
@@ -887,12 +682,24 @@ export function AppMenu({
   useEffect(() => {
     if (!platformSignInEnabled || !searchParams.has(OLD_ACCOUNT)) return;
 
-    const url = new URL(getCleanAuthRedirectUrl());
+    const url = new URL(window.location.href);
     const message = takeOldAccountMessage(url);
     window.history.replaceState(null, "", url.toString());
     if (!message) return;
-    const { type, title, description } = message;
-    toast[type](title, { id: "old-account", description, duration: 15_000 });
+    const { type, title, description, action } = message;
+    toast[type](title, {
+      id: "old-account",
+      description,
+      duration: Infinity,
+      closeButton: true,
+      action: action && {
+        label: action,
+        onClick: () =>
+          window.location.assign(getPlatformSignInUrl(action === "Try again" ? { findOldAccount: true } : { choosePlayer: true })),
+      },
+    });
+    // This already says enough, so "Signed in" isn't shown next to it.
+    lastAuthToast = { event: "SIGNED_IN", shownAt: Infinity };
   }, [searchParams]);
 
   const openGlossary = () => {
@@ -1026,23 +833,7 @@ export function AppMenu({
           </DrawerContent>
         </Drawer>
       )}
-      {platformSignInEnabled ? (
-        <PlatformSignInDialog
-          open={authDialogOpen}
-          authPending={authPending}
-          oldAccountChosen={oldAccountChosen}
-          onOpenChange={setAuthDialogOpen}
-          onOldAccountChosenChange={(oldAccountChosen) => dispatchMenu({ oldAccountChosen })}
-          onOldProviderSelect={signInToOldAccount}
-        />
-      ) : (
-        <AuthDialog
-          open={authDialogOpen}
-          authPending={authPending}
-          onOpenChange={setAuthDialogOpen}
-          onProviderSelect={signIn}
-        />
-      )}
+      <SignInDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} />
       <GlossaryDialog open={glossaryOpen} onOpenChange={setGlossaryOpen} />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <ChangelogDialog hideTrigger open={changelogOpen} onOpenChange={setChangelogOpen} />

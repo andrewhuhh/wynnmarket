@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { trackEvent } from "@/lib/analytics";
 import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
-import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { cn, getRarityTextClass } from "@/lib/utils";
 import { useSavedItems } from "@/lib/saved-items";
 
@@ -46,7 +45,7 @@ export function SaveItemButton({
 
     if (!canWrite) {
       toast.info("Sign in to save items", {
-        description: `Use ${platformSignInEnabled ? "your Minecraft player" : "Google or Discord"} to save items to your account.`,
+        description: "Use your Minecraft player to save items to your account.",
         action: {
           label: "Sign in/up",
           onClick: () => requestAuthDialog("save_item_toast"),

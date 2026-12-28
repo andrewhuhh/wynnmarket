@@ -1,4 +1,5 @@
-// Runs the whole site on this computer with made-up data: database, data API, Supabase Auth, proxy and the built site.
+// Runs the whole site on this computer with made-up data: database, data API, proxy and the built site.
+// Supabase Auth is there too: it makes the tables with the old accounts.
 // INFRA_DIR is a folder with the live setup's roles.sql, self-host.sql, grants.sql and Caddyfile.
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
@@ -16,16 +17,15 @@ export function signToken(claims, secret, header = { alg: "HS256", typ: "JWT" })
 
 const inOneDay = () => Math.floor(Date.now() / 1000) + 86_400;
 
-export function createStack({ name, sitePort, infraDir, workDir, oldLoginsUrl }) {
-  const webPort = sitePort + 2;
+export function createStack({ name, sitePort, infraDir, workDir }) {
+  const webPort = sitePort + 1;
   const siteUrl = `http://127.0.0.1:${sitePort}`;
   const jwtSecret = randomBytes(32).toString("hex");
   const anonKey = signToken({ role: "anon", exp: inOneDay() }, jwtSecret);
   const serviceKey = signToken({ role: "service_role", exp: inOneDay() }, jwtSecret);
   const composeEnv = {
     ...process.env, COMPOSE_PROJECT_NAME: name, JWT_SECRET: jwtSecret, SITE_URL: siteUrl,
-    SITE_PORT: String(sitePort), WEB_PORT: String(webPort), INFRA_DIR: infraDir, OLD_LOGINS_URL: oldLoginsUrl,
-    NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED: "true",
+    SITE_PORT: String(sitePort), WEB_PORT: String(webPort), INFRA_DIR: infraDir,
   };
   let web;
 
@@ -66,12 +66,6 @@ export function createStack({ name, sitePort, infraDir, workDir, oldLoginsUrl })
       psql(infra("self-host.sql"));
       psql(infra("grants.sql"));
       compose("up", "-d", "rest", "web", "proxy");
-    },
-
-    /** As emptying the setting in .env and running `docker compose up -d` does. The site itself needs a new build. */
-    turnPlatformSignInOff() {
-      composeEnv.NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED = "";
-      compose("up", "-d", "auth", "rest", "proxy");
     },
 
     /** Builds the site into its own folder. The public settings are fixed at this point, as in the Dockerfile. */

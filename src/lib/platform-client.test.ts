@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPlatformClient } from "./platform-client";
 
-const session = (token: string, id = "user-1") => ({ session: { access_token: token, expires_in: 240, user: { id, name: "MossyLantern" } } });
+const session = (token: string, id = "user-1") => ({ session: { access_token: token, expires_in: 240, user: { id, name: "MossyLantern", has_old_account: true } } });
 let answer: () => Response | Promise<Response>;
 let calls: string[];
 
@@ -33,6 +33,7 @@ it("asks once for everyone on the page, and sends the token to the data API", as
   const client = start();
   expect(await Promise.all([tokenOf(client), tokenOf(client), tokenOf(client)])).toEqual(["first", "first", "first"]);
   expect(calls).toEqual(["GET"]);
+  expect((await client.auth.getSession()).data.session?.user.user_metadata).toEqual({ name: "MossyLantern", has_old_account: true });
   expect((await client.from("saved_items").select()).data).toEqual([{ sentAs: "Bearer first" }]);
 });
 

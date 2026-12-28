@@ -1,23 +1,33 @@
-/** What came of connecting an account from before the platform. The database decides all but the last two. */
+import { OLD_LOGINS, type OldLogin } from "@/lib/platform-sign-in";
+
+/** What came of looking for an account from before the platform. The database decides all but the last two. */
 export interface OldAccountOutcome {
-  outcome: "connected" | "already_yours" | "already_connected" | "other_player" | "expired" | "not_found" | "failed";
-  /** How many saved items and trades were added. */
+  outcome: "found" | "other_player" | "already_yours" | "not_found" | "refused" | "failed";
+  /** How many saved items and trades moved, and from how many old accounts. */
   saved?: number;
   trades?: number;
-  /** The player that the old account belongs to. */
+  accounts?: number;
+  /** The player who has the old account now. */
   player?: string;
+  /** Which logins the person shared, with spaces between them. Never their IDs. */
+  shared?: string;
 }
 
-interface OldAccountMessage {
+export interface OldAccountMessage {
   type: "success" | "info" | "error";
   title: string;
   description: string;
+  action?: "Try again" | "Switch player";
 }
 
-/** Marks an outcome in a page's address, and asks the sign-in dialog to open at connecting an old account. */
+/** Marks an outcome in a page's address. */
 export const OLD_ACCOUNT = "old_account";
-const DETAILS = ["saved", "trades", "player"] as const;
+const DETAILS = ["saved", "trades", "accounts", "player", "shared"] as const;
 const PLAYER_NAME = /^\w{1,16}$/;
+const LOGIN_NAMES: Record<OldLogin, string> = { discord: "Discord", google: "Google" };
+
+export const canFindGoogle = OLD_LOGINS.includes("google");
+export const GOOGLE_NOT_YET = "Old Google accounts can't be found yet.";
 
 /** Puts the outcome in the address of the page the person returns to. */
 export function addOldAccountOutcome(returnUrl: URL, result: OldAccountOutcome) {
@@ -29,60 +39,72 @@ export function addOldAccountOutcome(returnUrl: URL, result: OldAccountOutcome) 
   return url;
 }
 
-/** Takes the outcome out of a page's address, and returns what to tell the person. Anyone can make such a link, so none of its text is shown. */
+/** Takes the outcome out of a page's address, and returns what to tell the person. Anyone can make such a link, so only numbers and a player's name are shown from it. */
 export function takeOldAccountMessage(url: URL): OldAccountMessage | null {
-  const [outcome, saved, trades, player] = [OLD_ACCOUNT, ...DETAILS.map((detail) => `${OLD_ACCOUNT}_${detail}`)].map((name) => {
+  const [outcome, saved, trades, accounts, player, shared] = [OLD_ACCOUNT, ...DETAILS.map((detail) => `${OLD_ACCOUNT}_${detail}`)].map((name) => {
     const value = url.searchParams.get(name);
     if (value !== null) url.searchParams.delete(name);
     return value ?? "";
   });
+  const name = PLAYER_NAME.test(player) ? player : null;
 
   switch (outcome as OldAccountOutcome["outcome"]) {
-    case "connected":
-      return { type: "success", title: "Old account connected", description: describeAdded(Number(saved), Number(trades)) };
+    case "found": {
+      const areTwo = accounts === "2";
+      const moved = describeMoved(Number(saved), Number(trades), name ?? "your player");
+      return {
+        type: "success",
+        title: areTwo ? "2 old accounts found" : "Old account found",
+        description: !moved ? "There was nothing to move." : areTwo ? `Together, ${moved}` : moved,
+      };
+    }
     case "already_yours":
       return {
         type: "info",
-        title: "That account is already connected",
-        description: "Its saved items and trades are with this player.",
+        title: "Your old account is already connected",
+        description: `Its saved items and trades are with ${name ?? "your player"}.`,
       };
-    case "already_connected":
+    case "other_player":
       return {
-        type: "error",
-        title: "That account was connected before",
-        description: "An old account can only be connected once. Its saved items and trades went to another player.",
+        type: "info",
+        title: `Your old account is with ${name ?? "another player"}`,
+        description: "Switch to that player to see its saved items and trades. An old account can only be connected once.",
+        action: "Switch player",
       };
-    case "other_player": {
-      const name = PLAYER_NAME.test(player) ? player : null;
-      return {
-        type: "error",
-        title: `That account belongs to ${name ?? "another player"}`,
-        description: `Sign in as ${name ?? "that player"} to get its saved items and trades.`,
-      };
-    }
-    case "expired":
-      return { type: "error", title: "That took too long", description: "Your old account isn't connected yet. Start again." };
     case "not_found":
+      return { type: "info", title: "No old account found", ...describeNotFound(shared) };
+    case "refused":
       return {
-        type: "error",
-        title: "No old account with that login",
-        description: "Try your other login, or continue with Minecraft.",
+        type: "info",
+        title: canFindGoogle ? "Discord and Google weren't shared" : "Discord wasn't shared",
+        description: `Without ${canFindGoogle ? "them" : "it"}, your old account can't be found. Nothing else has changed. You can try again in your profile.`,
       };
     case "failed":
       return {
         type: "error",
-        title: "Could not connect your old account",
-        description: "Nothing was changed. Try again in a moment.",
+        title: "Could not look for your old account",
+        description: "You're signed in, and nothing was moved. Try again in a moment.",
+        action: "Try again",
       };
     default:
       return null;
   }
 }
 
-function describeAdded(saved: number, trades: number) {
-  const added = [
+function describeMoved(saved: number, trades: number, player: string) {
+  const moved = [
     saved > 0 && `${saved} saved ${saved === 1 ? "item" : "items"}`,
     trades > 0 && `${trades} ${trades === 1 ? "trade" : "trades"}`,
   ].filter(Boolean);
-  return added.length > 0 ? `${added.join(" and ")} added.` : "There was nothing to add.";
+  return moved.length > 0 && `${moved.join(" and ")} moved to ${player}.`;
+}
+
+function describeNotFound(shared: string): Pick<OldAccountMessage, "description" | "action"> {
+  if (shared === "discord google") {
+    return { description: "Nobody signed in here with that Discord or Google account. Their IDs aren't saved." };
+  }
+  const [login, other] = shared === "google" ? (["google", "discord"] as const) : (["discord", "google"] as const);
+  const about = `Nobody signed in here with that ${LOGIN_NAMES[login]} account. Its ID isn't saved.`;
+  if (!canFindGoogle) return { description: `${about} ${GOOGLE_NOT_YET}` };
+  return { description: `${about} If you used ${LOGIN_NAMES[other]}, link it and try again.`, action: "Try again" };
 }

@@ -24,8 +24,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
-import { OLD_ACCOUNT } from "@/lib/old-account-outcome";
-import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { canFindGoogle, GOOGLE_NOT_YET } from "@/lib/old-account-outcome";
+import { OLD_LOGINS, platformSignInEnabled } from "@/lib/platform-sign-in";
 import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
@@ -449,15 +449,18 @@ export function ProfileDialog({
             />
           ) : null}
 
+          {session && OLD_LOGINS.length > 0 ? (
+            <OldAccountSection
+              isConnected={session.user.user_metadata.has_old_account === true}
+              playerName={getDisplayName(session)}
+            />
+          ) : null}
+
           <AccountSection
             loadState={loadState}
             session={session}
             accountAvatarUrl={accountAvatarUrl}
             onSignOut={signOut}
-            onConnectOldAccount={() => {
-              onOpenChange(false);
-              requestAuthDialog(OLD_ACCOUNT);
-            }}
             isSigningOut={isSigningOut}
           />
         </div>
@@ -649,12 +652,37 @@ function WynncraftProfileSection({
   );
 }
 
+function OldAccountSection({ isConnected, playerName }: { isConnected: boolean; playerName: string }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-pretty">
+          {isConnected ? "Your old account is connected" : "Missing your old saved items or trades?"}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground text-pretty">
+          {isConnected
+            ? `Its saved items and trades are with ${playerName}.`
+            : `If you signed in with Discord${canFindGoogle ? " or Google" : ""} before, your old account can be found. Everything in it moves to ${playerName}.${canFindGoogle ? "" : ` ${GOOGLE_NOT_YET}`}`}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant={isConnected ? "ghost" : "outline"}
+        size="sm"
+        className="max-sm:h-10"
+        onClick={() => window.location.assign(getPlatformSignInUrl({ findOldAccount: true }))}
+      >
+        {isConnected ? <>Find another<span className="sr-only"> old account</span></> : "Find my old account"}
+      </Button>
+    </section>
+  );
+}
+
 interface AccountSectionProps {
   loadState: LoadState;
   session: Session | null;
   accountAvatarUrl: string | null;
   onSignOut: () => void;
-  onConnectOldAccount: () => void;
   isSigningOut: boolean;
 }
 
@@ -663,7 +691,6 @@ function AccountSection({
   session,
   accountAvatarUrl,
   onSignOut,
-  onConnectOldAccount,
   isSigningOut,
 }: AccountSectionProps) {
   return (
@@ -694,15 +721,6 @@ function AccountSection({
             <p className="truncate text-sm font-medium">{getDisplayName(session)}</p>
             {session.user.email ? (
               <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
-            ) : null}
-            {platformSignInEnabled ? (
-              <button
-                type="button"
-                onClick={onConnectOldAccount}
-                className="text-left text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-              >
-                I had an account before
-              </button>
             ) : null}
           </div>
         </div>
