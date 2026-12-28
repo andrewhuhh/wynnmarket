@@ -57,7 +57,7 @@ import {
 } from "@/lib/analytics";
 import { OLD_ACCOUNT, takeOldAccountMessage } from "@/lib/old-account-outcome";
 import { AUTH_DIALOG_REQUEST_EVENT, signInEnabled } from "@/lib/auth-dialog-events";
-import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { canConnectOldAccounts, platformSignInEnabled } from "@/lib/platform-sign-in";
 import {
   useWynncraftConnection,
   type WynncraftConnectionSummary,
@@ -402,9 +402,11 @@ function PlatformSignInDialog({
           <AuthAvatar className="size-5 shrink-0" />
           Continue with Minecraft
         </Button>
-        <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(true)}>
-          I had an account before
-        </Button>
+        {canConnectOldAccounts ? (
+          <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => onOldAccountChosenChange(true)}>
+            I had an account before
+          </Button>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

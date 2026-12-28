@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { OLD_ACCOUNT } from "@/lib/old-account-outcome";
-import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { canConnectOldAccounts, platformSignInEnabled } from "@/lib/platform-sign-in";
 import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
@@ -695,7 +695,7 @@ function AccountSection({
             {session.user.email ? (
               <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
             ) : null}
-            {platformSignInEnabled ? (
+            {platformSignInEnabled && canConnectOldAccounts ? (
               <button
                 type="button"
                 onClick={onConnectOldAccount}
