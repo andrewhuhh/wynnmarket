@@ -1118,9 +1118,7 @@ function MenuMoreActions({
         label="Join Discord"
         variant="menu"
         onClick={() => {
-          trackEvent(
-            "external_link_clicked",
-            { destination: "discord", source: "account_menu" });
+          trackEvent("external_link_clicked", { destination: "discord", source: "account_menu" });
           onCloseMenu();
         }}
       />

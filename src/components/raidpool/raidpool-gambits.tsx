@@ -66,9 +66,7 @@ export function RaidpoolGambits({
                   <button
                     type="button"
                     onClick={() =>
-                      trackEvent(
-                        "raid_gambit_clicked",
-                        { gambit_name: gambit.name })
+                      trackEvent("raid_gambit_clicked", { gambit_name: gambit.name })
                     }
                     className="flex min-h-[4.5rem] min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-2.5 text-center transition-colors hover:bg-muted/40"
                   >

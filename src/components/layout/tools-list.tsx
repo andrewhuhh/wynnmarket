@@ -71,9 +71,7 @@ export function ToolsList({
         railHoverEnabled={railHoverEnabled}
         railTooltips={railTooltips}
         onActivate={() => {
-          trackEvent(
-            "tool_opened",
-            { tool: "wynnbuilder_import" });
+          trackEvent("tool_opened", { tool: "wynnbuilder_import" });
           onActionStart?.();
           openWynnbuilder();
         }}
@@ -100,9 +98,7 @@ export function ToolsList({
         railHoverEnabled={railHoverEnabled}
         railTooltips={railTooltips}
         onActivate={() => {
-          trackEvent(
-            "tool_opened",
-            { tool: "silverbull_share_price" });
+          trackEvent("tool_opened", { tool: "silverbull_share_price" });
           onActionStart?.();
           openSilverbull();
         }}
