@@ -77,7 +77,7 @@ PLATFORM_CLIENT_SECRET=
 SUPABASE_JWT_SECRET=
 ```
 
-On the platform, register `/api/platform/callback` as the return address and `/api/platform/logout` as the logout address.
+On the platform, register `/api/platform/callback` on the site as the redirect URL and `/api/platform/logout` as the logout URL.
 Before the platform sign-in migrations, run [`auth-grants.sql`](tests/stack/auth-grants.sql) as the database's `postgres` user.
 
 Accounts from before the platform can then only be connected to a player. For that, keep Supabase Auth running with its Google

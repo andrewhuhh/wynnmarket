@@ -1,5 +1,7 @@
 "use client";
 
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
+
 const OAUTH_QUERY_PARAMS = [
   "code",
   "error",
@@ -9,7 +11,8 @@ const OAUTH_QUERY_PARAMS = [
 
 const OAUTH_HASH_PARAMS = [
   "access_token",
-  "error",
+  // Left there when Supabase Auth refuses an old account.
+  ...(platformSignInEnabled ? ["error"] : []),
   "expires_at",
   "expires_in",
   "provider_refresh_token",

@@ -12,7 +12,10 @@ export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
 
   if (!user) {
-    return NextResponse.json({ error: "Your sign-in has ended. Sign in again." }, { status: 401 });
+    return NextResponse.json(
+      { error: platformSignInEnabled ? "Your sign-in has ended. Sign in again." : "Invalid Supabase session." },
+      { status: 401 }
+    );
   }
 
   const supabase = createSupabaseAdminClient();
