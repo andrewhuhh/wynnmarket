@@ -16,8 +16,8 @@ drop table public.platform_old_sign_ins;
 -- Which logins the player shared when we last looked: 'discord', 'google' or both. Never their IDs.
 alter table public.platform_users add column looked_with text[] not null default '{}';
 
--- Looks once for each answer that a player gives the platform, or again if they ask for it.
--- Returns what to tell them, or null if there was nothing new to look for. If it fails, nothing has moved.
+-- Looks at every sign-in with a shared login. Returns what to tell the player, or null if there is nothing new to say.
+-- If it fails, nothing has moved.
 create function public.find_old_accounts(player uuid, discord_id text, google_id text, look_again boolean)
 returns jsonb
 language plpgsql
@@ -45,9 +45,6 @@ begin
 
   select user_id, looked_with into strict new_user, looked from public.platform_users where player_uuid = player;
   update public.platform_users set looked_with = shared where player_uuid = player;
-  if shared <@ looked and not look_again then
-    return null;
-  end if;
 
   -- In a fixed order, so two people who are after the same two accounts can't wait for each other.
   for old_user in
@@ -96,6 +93,11 @@ begin
     is_elsewhere := true;
     other_player := coalesce(other_player, (select username from public.wynncraft_connections where user_id = holder));
   end loop;
+
+  -- Someone who still shares a login isn't told at every sign-in that nothing was found. A different login of theirs is still found.
+  if account_count = 0 and shared <@ looked and not look_again then
+    return null;
+  end if;
 
   return jsonb_strip_nulls(case
     when account_count > 0 then

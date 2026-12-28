@@ -104,7 +104,7 @@ begin
 end;
 $$;
 
-\echo Nothing found, and looking only once for each answer
+\echo Nothing found, and saying so only once for each answer
 do $$
 declare
   mossy uuid := test.player('Mossy');
@@ -118,6 +118,10 @@ begin
   perform test.old_account('nobody', null, '{warp}');
   perform test.equal(test.find(mossy, 'nobody')->>'outcome', 'found', 'a yes after a no');
   perform test.equal((select looked_with from public.platform_users where player_uuid = mossy), '{discord}', 'what is remembered');
+  mossy := test.player('Fern');
+  perform test.find(mossy, 'the wrong one');
+  perform test.old_account('the right one', null, '{warp}');
+  perform test.equal(test.find(mossy, 'the right one')->>'outcome', 'found', 'another Discord account at the next sign-in');
   perform test.equal(test.has_old_account(test.player('Tin')), false, 'a player without an old account');
 end;
 $$;
