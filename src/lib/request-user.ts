@@ -1,8 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { readSessionToken } from "@/lib/platform-session";
-import { getSupabaseUrl } from "@/lib/supabase-url";
 
 export function getBearerToken(request: NextRequest): string | null {
   const authorization = request.headers.get("authorization");
@@ -10,31 +8,7 @@ export function getBearerToken(request: NextRequest): string | null {
   return match?.[1] ?? null;
 }
 
-function createSupabaseAuthClient() {
-  const supabaseUrl = getSupabaseUrl();
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase auth client is not configured.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
-
 export async function getAuthenticatedUser(request: NextRequest): Promise<{ id: string } | null> {
   const bearerToken = getBearerToken(request);
-  if (!bearerToken) return null;
-  if (platformSignInEnabled) return readSessionToken(bearerToken);
-
-  const {
-    data: { user },
-    error,
-  } = await createSupabaseAuthClient().auth.getUser(bearerToken);
-
-  return error ? null : user;
+  return bearerToken && platformSignInEnabled ? readSessionToken(bearerToken) : null;
 }

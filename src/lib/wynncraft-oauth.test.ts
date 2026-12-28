@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { POST as startOAuth } from "@/app/api/wynncraft/oauth/start/route";
+import * as requestUser from "@/lib/request-user";
 import {
   createOAuthStateCookieValue,
   parseOAuthStateCookieValue,
@@ -85,14 +86,7 @@ describe("Wynncraft OAuth configuration", () => {
 
   it("starts OAuth from the site address when bound behind a proxy", async () => {
     process.env.SUPABASE_SECRET_KEY = "test-admin-key";
-    vi.mocked(createClient).mockReturnValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "test-user-id" } },
-          error: null,
-        }),
-      },
-    } as unknown as ReturnType<typeof createClient>);
+    vi.spyOn(requestUser, "getAuthenticatedUser").mockResolvedValue({ id: "test-user-id" });
 
     const response = await startOAuth(
       new NextRequest("http://0.0.0.0:3000/api/wynncraft/oauth/start", {

@@ -106,7 +106,7 @@ function toSupabaseSession({ access_token, expires_in, user }: PlatformSession):
       aud: "authenticated",
       created_at: "",
       app_metadata: { provider: "platform" },
-      user_metadata: { name: user.name },
+      user_metadata: { name: user.name, has_old_account: user.has_old_account },
     },
   };
 }

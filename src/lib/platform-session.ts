@@ -24,20 +24,21 @@ interface SessionRow {
   player_name: string;
   refresh_token: string;
   checked_at: string;
-  platform_users: { user_id: string };
+  platform_users: { user_id: string; has_old_account: boolean };
 }
 
 export interface PlatformSession {
   access_token: string;
   /** Seconds left, so a computer with the wrong time still knows when to ask again. */
   expires_in: number;
-  user: { id: string; name: string };
+  /** An old account is one from before the platform, whose saved items and trades are with this player now. */
+  user: { id: string; name: string; has_old_account: boolean };
 }
 
-const SESSION_COLUMNS = "id,player_uuid,player_name,refresh_token,checked_at,platform_users(user_id)";
+const SESSION_COLUMNS = "id,player_uuid,player_name,refresh_token,checked_at,platform_users(user_id,has_old_account)";
 
 /** How the database keeps a random value that only the browser may have. */
-export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const signingKey = () => new TextEncoder().encode(requireSetting("SUPABASE_JWT_SECRET"));
 const sessions = () => createSupabaseAdminClient().from("platform_sessions");
 
@@ -128,11 +129,11 @@ async function renew(row: SessionRow, renewingUntil: string) {
 
 async function toSession(row: SessionRow): Promise<PlatformSession> {
   const expiresAt = Math.floor((Date.parse(row.checked_at) + TOKEN_LASTS_MS) / 1000);
-  const userId = row.platform_users.user_id;
+  const { user_id: userId, has_old_account } = row.platform_users;
   return {
     access_token: await signSessionToken({ userId, sessionId: row.id, expiresAt }),
     expires_in: expiresAt - Math.floor(Date.now() / 1000),
-    user: { id: userId, name: row.player_name },
+    user: { id: userId, name: row.player_name, has_old_account },
   };
 }
 

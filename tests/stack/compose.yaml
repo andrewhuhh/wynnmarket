@@ -1,6 +1,4 @@
 # The parts around the site, for tests. Every value comes from stack.mjs, which also runs the site itself.
-# NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED does here what it does on the live server.
-x-gotrue: &gotrue-image supabase/gotrue:v2.200.0
 
 services:
   db:
@@ -16,7 +14,7 @@ services:
       retries: 60
 
   auth:
-    image: *gotrue-image
+    image: supabase/gotrue:v2.200.0
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
@@ -31,13 +29,7 @@ services:
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
       GOTRUE_SITE_URL: ${SITE_URL}
       API_EXTERNAL_URL: ${SITE_URL}/auth/v1
-      GOTRUE_DISABLE_SIGNUP: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:-false}
-      GOTRUE_EXTERNAL_DISCORD_ENABLED: "true"
-      GOTRUE_EXTERNAL_DISCORD_CLIENT_ID: made-up
-      GOTRUE_EXTERNAL_DISCORD_SECRET: made-up
-      GOTRUE_EXTERNAL_DISCORD_URL: ${OLD_LOGINS_URL}
-      GOTRUE_EXTERNAL_DISCORD_REDIRECT_URI: ${SITE_URL}/auth/v1/callback
-    extra_hosts: ["host.docker.internal:host-gateway"]
+      GOTRUE_DISABLE_SIGNUP: "true"
 
   rest:
     image: postgrest/postgrest:v14.18
@@ -48,7 +40,7 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_DB_MAX_ROWS: 10000
       PGRST_OPENAPI_MODE: disabled
-      PGRST_DB_PRE_REQUEST: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:+public.require_platform_sign_in}
+      PGRST_DB_PRE_REQUEST: public.require_platform_sign_in
 
   # The site runs on this computer, next to the platform, so both are at the same address for it and for a browser.
   web:
@@ -59,7 +51,7 @@ services:
   proxy:
     image: caddy:2-alpine
     environment:
-      PLATFORM_SIGN_IN: ${NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED:-}
+      PLATFORM_SIGN_IN: "true"
     volumes: ["${INFRA_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro"]
     ports: ["127.0.0.1:${SITE_PORT}:80"]
 

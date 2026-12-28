@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import * as oidc from "openid-client";
+import { OLD_LOGINS, type OldLogin } from "@/lib/platform-sign-in";
 
 const PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
@@ -13,6 +14,8 @@ export interface ProvenPlayer {
 export interface PlatformSignIn {
   player: ProvenPlayer;
   refreshToken: string;
+  /** The IDs of the logins the person shares. Only for finding an old account: never keep, log or pass one on. */
+  oldLogins: Partial<Record<OldLogin, string>>;
   /** Just before the platform was asked, so nothing is counted as checked later than it was. */
   checkedAt: Date;
 }
@@ -22,8 +25,9 @@ export interface SignInAttempt {
   nonce: string;
   verifier: string;
   returnTo: string;
-  /** Set if this sign-in finishes connecting an old account. See old-sign-in.ts. */
-  oldSignIn?: string;
+  asksForOldLogins: boolean;
+  /** Whether the person chose to look for their old account, and not only to sign in. */
+  findOldAccount: boolean;
 }
 
 interface Platform {
@@ -61,22 +65,36 @@ async function readPlatform(): Promise<Platform> {
   return { config, clientId, keys };
 }
 
-export async function startSignIn({ redirectUri, returnTo, choosePlayer }: { redirectUri: string; returnTo: string; choosePlayer: boolean }) {
+interface SignInOptions {
+  redirectUri: string;
+  returnTo: string;
+  choosePlayer?: boolean;
+  /** Asks for the old logins again, also if the person said no before. */
+  findOldAccount?: boolean;
+  /** Leaves them out. */
+  withoutOldLogins?: boolean;
+}
+
+export async function startSignIn({ redirectUri, returnTo, choosePlayer, findOldAccount = false, withoutOldLogins }: SignInOptions) {
   const { config } = await connect();
+  const oldLogins = withoutOldLogins ? [] : OLD_LOGINS;
   const attempt: SignInAttempt = {
     state: oidc.randomState(),
     nonce: oidc.randomNonce(),
     verifier: oidc.randomPKCECodeVerifier(),
     returnTo,
+    asksForOldLogins: oldLogins.length > 0,
+    findOldAccount,
   };
   const url = oidc.buildAuthorizationUrl(config, {
     redirect_uri: redirectUri,
-    scope: "openid profile",
+    scope: ["openid", "profile", ...oldLogins].join(" "),
     state: attempt.state,
     nonce: attempt.nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(attempt.verifier),
     code_challenge_method: "S256",
     ...(choosePlayer && { prompt: "select_account" }),
+    ...(findOldAccount && { prompt: "consent" }),
   });
   return { url, attempt };
 }
@@ -92,15 +110,20 @@ export async function finishSignIn(callbackUrl: URL, attempt: SignInAttempt): Pr
     idTokenExpected: true,
   });
   const uuid = tokens.claims()!.sub;
-  const { name } = await oidc.fetchUserInfo(config, tokens.access_token, uuid);
+  const { name, discord_id: discord, google_id: google } = await oidc.fetchUserInfo(config, tokens.access_token, uuid);
   if (!PLAYER_ID.test(uuid) || !name || !tokens.refresh_token) {
     throw new Error("The platform's answer has no player or can't be renewed.");
   }
-  return { player: { uuid, name }, refreshToken: tokens.refresh_token, checkedAt };
+  const oldLogins = { ...(typeof discord === "string" && { discord }), ...(typeof google === "string" && { google }) };
+  return { player: { uuid, name }, refreshToken: tokens.refresh_token, oldLogins, checkedAt };
 }
 
-export const wasCancelled = (error: unknown) =>
-  error instanceof oidc.AuthorizationResponseError && error.error === "access_denied";
+const wasRefusedWith = (code: string) => (error: unknown) =>
+  error instanceof oidc.AuthorizationResponseError && error.error === code;
+
+export const wasCancelled = wasRefusedWith("access_denied");
+/** The platform hasn't approved asking for something yet, or doesn't allow it any more. */
+export const mayNotAsk = wasRefusedWith("invalid_scope");
 
 /** Uses up the refresh token. Returns null if the platform says this sign-in has ended. */
 export async function renewSignIn(refreshToken: string, playerUuid: string) {

@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ARG NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_SIGN_IN_ENABLED \
-    NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED
+    NEXT_PUBLIC_PLATFORM_SIGN_IN_ENABLED NEXT_PUBLIC_PLATFORM_OLD_ACCOUNT_SCOPES
 ENV NEXT_TELEMETRY_DISABLED=1
 # Compile only: prerendering would need the database during the build.
 RUN npx next build --experimental-build-mode compile && mkdir -p .next/cache
