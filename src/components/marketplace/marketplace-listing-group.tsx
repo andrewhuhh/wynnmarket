@@ -124,8 +124,7 @@ function MarketplaceListingGroupComponent({
         has_listings: hasListings,
         is_saved: saved,
         source,
-      },
-      { createPersonProfile: true }
+      }
     );
   };
 

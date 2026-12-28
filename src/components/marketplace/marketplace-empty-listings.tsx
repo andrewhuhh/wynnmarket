@@ -14,7 +14,7 @@ import { cn, getItemImageUrl, getRarityBorderClass, getRarityTextClass } from "@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Item } from "@/lib/supabase";
 import type { ItemPageEntry } from "@/lib/server-data";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { formatMarketplaceSuggestionDescription, formatMarketplaceSuggestionType } from "./marketplace-suggestion-formatters";
 
 export function MarketplaceEmptyListings({ view }: { view: MarketplaceView }) {
@@ -24,11 +24,13 @@ export function MarketplaceEmptyListings({ view }: { view: MarketplaceView }) {
         <div className="mx-auto max-w-md space-y-3">
           <p className="font-medium text-foreground">No saved items yet</p>
           <p className="text-sm">
-            {view.savedAuthStatus === "signed-out"
+            {!signInEnabled
+              ? "Saved items aren't available yet."
+              : view.savedAuthStatus === "signed-out"
               ? "Sign in to sync a watchlist, or save items on this device from market rows."
               : "Save items from market rows or item pages to build your watchlist."}
           </p>
-          {view.savedAuthStatus === "signed-out" ? (
+          {signInEnabled && view.savedAuthStatus === "signed-out" ? (
             <Button
               type="button"
               size="sm"

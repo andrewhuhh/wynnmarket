@@ -114,8 +114,7 @@ export function FeedbackDialog(props: FeedbackDialogProps = {}) {
           category: trimmedCategory,
           has_email: trimmedEmail.length > 0,
           message_length: trimmedMessage.length,
-        },
-        { createPersonProfile: true }
+        }
       );
       resetForm();
       setOpen(false);

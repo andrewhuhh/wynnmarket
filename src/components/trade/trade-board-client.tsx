@@ -48,7 +48,7 @@ import {
   parseEmeraldPriceInput,
   TRADE_PRICE_MODE_SHORT_LABELS,
 } from "@/components/trade/trade-utils";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { trackEvent } from "@/lib/analytics";
 import {
   TRADE_PAGE_SIZE_DEFAULT,
@@ -658,10 +658,14 @@ function TradeMineSection({
     return (
       <div className="py-12 text-center text-muted-foreground">
         <div className="mx-auto max-w-md space-y-3">
-          <p className="text-sm">Sign in to manage your listings.</p>
-          <Button type="button" size="sm" onClick={() => requestAuthDialog("trade_mine")}>
-            Sign in/up
-          </Button>
+          <p className="text-sm">
+            {signInEnabled ? "Sign in to manage your listings." : "Managing listings isn't available yet."}
+          </p>
+          {signInEnabled ? (
+            <Button type="button" size="sm" onClick={() => requestAuthDialog("trade_mine")}>
+              Sign in/up
+            </Button>
+          ) : null}
         </div>
       </div>
     );

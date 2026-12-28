@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { trackEvent } from "@/lib/analytics";
-import { requestAuthDialog } from "@/lib/auth-dialog-events";
+import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
 import { cn, getRarityTextClass } from "@/lib/utils";
 import { useSavedItems } from "@/lib/saved-items";
 
@@ -37,6 +37,8 @@ export function SaveItemButton({
       : `Save ${itemName}`
     : "Sign in to save items";
 
+  if (!canWrite && !signInEnabled) return null;
+
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
@@ -54,8 +56,7 @@ export function SaveItemButton({
         {
           item_name: itemName,
           item_rarity: itemRarity ?? null,
-        },
-        { createPersonProfile: true }
+        }
       );
       return;
     }
@@ -70,8 +71,7 @@ export function SaveItemButton({
         action: wasSaved ? "removed" : "added",
         item_name: itemName,
         item_rarity: itemRarity ?? null,
-      },
-      { createPersonProfile: true }
+      }
     );
     toast.success(wasSaved ? "Removed from watchlist" : "Added to watchlist", {
       description: (

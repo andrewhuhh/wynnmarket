@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { fetchWynncraftProfileSnapshot } from "@/lib/wynncraft-profile";
+import { getSupabaseUrl } from "@/lib/supabase-url";
 
 function getBearerToken(request: NextRequest): string | null {
   const authorization = request.headers.get("authorization");
@@ -10,7 +11,7 @@ function getBearerToken(request: NextRequest): string | null {
 }
 
 function createSupabaseAuthClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = getSupabaseUrl();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {

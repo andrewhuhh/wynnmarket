@@ -18,7 +18,6 @@ function setBaseEnvironment() {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
   process.env.NEXT_PUBLIC_SITE_URL = "https://wynnmarket.com";
-  process.env.VERCEL_ENV = "production";
   process.env.WYNNCRAFT_CLIENT_ID = "test-client-id";
   delete process.env.SUPABASE_SECRET_KEY;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -84,7 +83,7 @@ describe("Wynncraft OAuth configuration", () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("starts OAuth and writes a signed state cookie when configured", async () => {
+  it("starts OAuth from the site address when bound behind a proxy", async () => {
     process.env.SUPABASE_SECRET_KEY = "test-admin-key";
     vi.mocked(createClient).mockReturnValue({
       auth: {
@@ -96,7 +95,7 @@ describe("Wynncraft OAuth configuration", () => {
     } as unknown as ReturnType<typeof createClient>);
 
     const response = await startOAuth(
-      new NextRequest("https://www.wynnmarket.com/api/wynncraft/oauth/start", {
+      new NextRequest("http://0.0.0.0:3000/api/wynncraft/oauth/start", {
         method: "POST",
         headers: {
           Authorization: "Bearer valid-user-token",

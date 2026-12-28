@@ -132,8 +132,7 @@ export function UsefulnessSurvey({
         rating,
         low_rating_reason: selectedReason,
         has_reason_detail: reasonDetail.trim().length > 0,
-      },
-      { createPersonProfile: true }
+      }
     );
     dispatch({ type: "submitting", value: false });
     dispatch({ type: "hide" });

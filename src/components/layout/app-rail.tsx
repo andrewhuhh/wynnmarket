@@ -122,7 +122,7 @@ export function AppRail() {
   const setCommandOpenWithSource = useCallback((open: boolean, source = "unknown") => {
     if (open) {
       setCommandOpenSource(source);
-      trackEvent("command_menu_opened", { source }, { createPersonProfile: true });
+      trackEvent("command_menu_opened", { source });
     }
     setCommandOpen(open);
   }, []);

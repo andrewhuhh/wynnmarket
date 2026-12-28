@@ -19,6 +19,7 @@ import {
 } from "@/lib/trade-board";
 import { attachTradeSuggestedPrices } from "@/lib/trade-suggested-price-server";
 import { hydrateTradeListingRows } from "@/lib/trade-board-server";
+import { getSupabaseUrl } from "@/lib/supabase-url";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,7 @@ function getBearerToken(request: NextRequest): string | null {
 }
 
 function createSupabaseAuthClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = getSupabaseUrl();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
