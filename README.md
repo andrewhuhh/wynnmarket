@@ -148,6 +148,9 @@ docker build --target jobs -t wynnmarket-jobs .
 internal address if the server should not reach the database API through the public one. Run the site behind Cloudflare
 and nothing else: rate limits trust its `CF-Connecting-IP` header.
 
+The `jobs` image needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `WYNNVENTORY_API_KEY`. It does the work of the cron
+jobs in a hosted Supabase project, so don't run both.
+
 ## License
 
 Source code is released under the [GNU Affero General Public License v3.0](LICENSE). Wynncraft game assets and the bundled font are not covered by it; see [NOTICE](NOTICE) for details.
