@@ -566,6 +566,9 @@ test("nobody can read or change someone else's private data at the data address"
       }
     }
   }
+  // A trade carries a player's name and contact, so only the site's server may write one, even for its own user.
+  const forged = { user_id: attacker.userId, side: "sell", item_name: "planted", price: 1, lister_uuid: victim.player.uuid, lister_username: "Victim" };
+  assert.equal((await attacker.call("POST", "/rest/v1/market_listings", forged)).status, 403, "a trade under another player's name was accepted");
   assert.equal(everything(), before, "something changed");
 
   // Nothing else the data API offers shows it either: every table, view and function.

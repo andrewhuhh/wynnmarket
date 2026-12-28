@@ -30,6 +30,6 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("Could not start an old sign-in:", (error as Error).message);
-    return NextResponse.json({ error: "That sign-in isn't working right now." }, { status: 503, headers: NO_STORE });
+    return NextResponse.json({ error: "You can't connect an old account right now. Continue with Minecraft for now. Your old saved items and trades are kept." }, { status: 503, headers: NO_STORE });
   }
 }
