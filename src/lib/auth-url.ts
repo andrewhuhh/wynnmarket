@@ -1,5 +1,7 @@
 "use client";
 
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
+
 const OAUTH_QUERY_PARAMS = [
   "code",
   "error",
@@ -9,6 +11,8 @@ const OAUTH_QUERY_PARAMS = [
 
 const OAUTH_HASH_PARAMS = [
   "access_token",
+  // Left there when Supabase Auth refuses an old account.
+  ...(platformSignInEnabled ? ["error"] : []),
   "expires_at",
   "expires_in",
   "provider_refresh_token",
@@ -70,4 +74,29 @@ export function replaceAuthRedirectHistory(
   if (cleanUrl !== location.href) {
     window.history.replaceState(window.history.state, "", cleanUrl);
   }
+}
+
+/** The page the person is on, to come back to after signing in. */
+function getReturnTo() {
+  const page = new URL(getCleanAuthRedirectUrl());
+  return `${page.pathname}${page.search}${page.hash}`;
+}
+
+/** Starts a sign-in on the platform that comes back to the page the person is on. */
+export function getPlatformSignInUrl(options: { choosePlayer?: boolean } = {}) {
+  const params = new URLSearchParams({ return_to: getReturnTo() });
+  if (options.choosePlayer) params.set("choose_player", "1");
+  return `/api/platform/sign-in?${params}`;
+}
+
+/** Starts connecting an account from before the platform, and returns where to sign in to it. */
+export async function getOldSignInUrl(provider: "google" | "discord"): Promise<string> {
+  const response = await fetch("/api/platform/old-sign-in", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider, returnTo: getReturnTo() }),
+  });
+  const answer = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
+  if (!answer?.url) throw new Error(answer?.error ?? "Try again in a moment.");
+  return answer.url;
 }

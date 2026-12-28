@@ -26,6 +26,7 @@ import { useCurrency } from "@/lib/currency";
 import { emeraldsToUSDWithRate } from "@/lib/currency-utils";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { cn, getRarityBadgeClass, getRarityTextClass, rarityColors } from "@/lib/utils";
 import { Play, User } from "lucide-react";
 import type { WynncraftCharacterOption } from "@/lib/wynncraft-connection-client";
@@ -191,7 +192,9 @@ export function PlayerCharacterFilter({
         </div>
       ) : (
         <div className="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
-          Link a Wynncraft account from your profile to use character filters.
+          {platformSignInEnabled
+            ? "Refresh your profile to load your Wynncraft characters."
+            : "Link a Wynncraft account from your profile to use character filters."}
         </div>
       )}
     </div>

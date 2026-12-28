@@ -80,6 +80,14 @@ async function fetchJson<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** Rank, guild, characters and so on, without the parts that say who the player is. The platform has proven those. */
+export async function fetchWynncraftProfileDetails(uuid: string) {
+  const details: Partial<Awaited<ReturnType<typeof fetchWynncraftProfileSnapshot>>> = await fetchWynncraftProfileSnapshot(uuid);
+  delete details.wynncraft_uuid;
+  delete details.username;
+  return details;
+}
+
 export async function fetchWynncraftProfileSnapshot(uuid: string) {
   const playerUrl = `${WYNNCRAFT_PLAYER_API_BASE}/${encodeURIComponent(uuid)}`;
   const charactersUrl = `${playerUrl}/characters`;

@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { ExternalLink, Loader2, LogOut, RefreshCw, Unlink, User } from "lucide-react";
+import { ExternalLink, Loader2, LogOut, RefreshCw, Unlink, User, Users } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { OLD_ACCOUNT } from "@/lib/old-account-outcome";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
+import { getPlatformSignInUrl } from "@/lib/auth-url";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured, supabaseBrowser } from "@/lib/supabase-client";
 import {
@@ -420,34 +423,41 @@ export function ProfileDialog({
           Manage your account and Wynncraft profile connection.
         </DialogDescription>
         <div className="space-y-4">
-          <WynncraftProfileSection
-            connection={connection}
-            profileImageUrl={profileImageUrl}
-            profileUpdatedLabel={profileUpdatedLabel}
-            characterOptions={characterOptions}
-            selectedCharacterId={selectedCharacter?.id ?? ""}
-            onSelectedCharacterChange={(nextSelectedCharacterId) => {
-              trackEvent("wynncraft_character_selected", {
-                source: "profile_dialog",
-                has_connection: Boolean(connection),
-              });
-              dispatchProfile({ selectedCharacterId: nextSelectedCharacterId });
-            }}
-            onRefresh={refreshWynncraft}
-            onDisconnect={disconnectWynncraft}
-            onConnect={connectWynncraft}
-            status={{
-              refresh: isRefreshing ? "loading" : "idle",
-              disconnect: isDisconnecting ? "loading" : "idle",
-              connect: isLinking ? "loading" : session ? "ready" : "disabled",
-            }}
-          />
+          {/* Signing in links the player, so there is nothing to connect. */}
+          {connection || !platformSignInEnabled ? (
+            <WynncraftProfileSection
+              connection={connection}
+              profileImageUrl={profileImageUrl}
+              profileUpdatedLabel={profileUpdatedLabel}
+              characterOptions={characterOptions}
+              selectedCharacterId={selectedCharacter?.id ?? ""}
+              onSelectedCharacterChange={(nextSelectedCharacterId) => {
+                trackEvent("wynncraft_character_selected", {
+                  source: "profile_dialog",
+                  has_connection: Boolean(connection),
+                });
+                dispatchProfile({ selectedCharacterId: nextSelectedCharacterId });
+              }}
+              onRefresh={refreshWynncraft}
+              onDisconnect={disconnectWynncraft}
+              onConnect={connectWynncraft}
+              status={{
+                refresh: isRefreshing ? "loading" : "idle",
+                disconnect: isDisconnecting ? "loading" : "idle",
+                connect: isLinking ? "loading" : session ? "ready" : "disabled",
+              }}
+            />
+          ) : null}
 
           <AccountSection
             loadState={loadState}
             session={session}
             accountAvatarUrl={accountAvatarUrl}
             onSignOut={signOut}
+            onConnectOldAccount={() => {
+              onOpenChange(false);
+              requestAuthDialog(OLD_ACCOUNT);
+            }}
             isSigningOut={isSigningOut}
           />
         </div>
@@ -556,7 +566,7 @@ function WynncraftProfileSection({
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className={platformSignInEnabled ? "flex gap-2 max-sm:flex-wrap" : "flex gap-2"}>
               <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={status.refresh === "loading"}>
                 {status.refresh === "loading" ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -565,14 +575,26 @@ function WynncraftProfileSection({
                 )}
                 Refresh
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={onDisconnect} disabled={status.disconnect === "loading"}>
-                {status.disconnect === "loading" ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Unlink className="size-4" />
-                )}
-                Disconnect
-              </Button>
+              {platformSignInEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.location.assign(getPlatformSignInUrl({ choosePlayer: true }))}
+                >
+                  <Users className="size-4" />
+                  Switch player
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={onDisconnect} disabled={status.disconnect === "loading"}>
+                  {status.disconnect === "loading" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Unlink className="size-4" />
+                  )}
+                  Disconnect
+                </Button>
+              )}
             </div>
           </div>
 
@@ -632,6 +654,7 @@ interface AccountSectionProps {
   session: Session | null;
   accountAvatarUrl: string | null;
   onSignOut: () => void;
+  onConnectOldAccount: () => void;
   isSigningOut: boolean;
 }
 
@@ -640,6 +663,7 @@ function AccountSection({
   session,
   accountAvatarUrl,
   onSignOut,
+  onConnectOldAccount,
   isSigningOut,
 }: AccountSectionProps) {
   return (
@@ -671,11 +695,24 @@ function AccountSection({
             {session.user.email ? (
               <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
             ) : null}
+            {platformSignInEnabled ? (
+              <button
+                type="button"
+                onClick={onConnectOldAccount}
+                className="text-left text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                I had an account before
+              </button>
+            ) : null}
           </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {signInEnabled ? "Sign in to link Wynncraft." : "Sign-in isn't available yet."}
+          {platformSignInEnabled
+            ? "Sign in with your Minecraft player."
+            : signInEnabled
+              ? "Sign in to link Wynncraft."
+              : "Sign-in isn't available yet."}
         </p>
       )}
       {!session && isSupabaseConfigured && signInEnabled ? (

@@ -38,6 +38,7 @@ import { getTradeSuggestedPrice } from "@/lib/trade-suggested-price";
 import { parseDisplayedStatValue } from "@/app/items/[name]/components/stat-input-utils";
 import { isAscendedItemName } from "@/lib/ascended-items";
 import { requestAuthDialog, signInEnabled } from "@/lib/auth-dialog-events";
+import { platformSignInEnabled } from "@/lib/platform-sign-in";
 import { trackEvent } from "@/lib/analytics";
 import { supabaseBrowser } from "@/lib/supabase-client";
 import type { Item } from "@/lib/supabase";
@@ -480,6 +481,17 @@ export function TradeComposer() {
             Sign in/up
           </Button>
         ) : null}
+      </GateCard>
+    );
+  }
+
+  if (platformSignInEnabled && (!connection || connectionRequired)) {
+    return (
+      <GateCard>
+        <p className="text-sm text-muted-foreground">We couldn&apos;t load your player. Sign in again to post.</p>
+        <Button type="button" onClick={() => requestAuthDialog("trade_new")}>
+          Sign in/up
+        </Button>
       </GateCard>
     );
   }

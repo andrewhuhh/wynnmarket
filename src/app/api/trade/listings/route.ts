@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { checkApiRateLimit, rateLimitHeaders } from "@/lib/api-rate-limit";
 import { supabase } from "@/lib/supabase";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { getAuthenticatedUser } from "@/lib/request-user";
 import {
   isTradeGearItem,
   mapTradeListingRow,
@@ -29,49 +29,12 @@ import {
 import { hydrateOfficialItemData } from "@/lib/official-item-data";
 import { hydrateTradeListingRows } from "@/lib/trade-board-server";
 import { attachTradeSuggestedPrices } from "@/lib/trade-suggested-price-server";
-import { getSupabaseUrl } from "@/lib/supabase-url";
 
 export const runtime = "nodejs";
 
 const CREATE_RATE_LIMIT_MAX = 10;
 const CREATE_RATE_LIMIT_WINDOW_SECONDS = 3600;
 const MINE_LISTING_LIMIT = 200;
-
-function getBearerToken(request: NextRequest): string | null {
-  const authorization = request.headers.get("authorization");
-  const match = authorization?.match(/^Bearer\s+(.+)$/i);
-  return match?.[1] ?? null;
-}
-
-function createSupabaseAuthClient() {
-  const supabaseUrl = getSupabaseUrl();
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase auth client is not configured.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
-
-async function getAuthenticatedUser(request: NextRequest) {
-  const bearerToken = getBearerToken(request);
-  if (!bearerToken) return null;
-
-  const authSupabase = createSupabaseAuthClient();
-  const {
-    data: { user },
-    error,
-  } = await authSupabase.auth.getUser(bearerToken);
-
-  if (error || !user) return null;
-  return user;
-}
 
 function parseEnumParam<T extends string>(
   value: string | null,
